@@ -1,0 +1,1 @@
+{"dependencies":{"discord.js":"^14.16.3","pg":"^8.13.1"},"description":"Igris — bot de pets-sombra do perfil VØID (invocação, cuidados e ranking; PvP em etapa futura)","engines":{"node":">=18"},"main":"src/index.js","name":"igris-bot-void","scripts":{"start":"node src/index.js","test":"node --test \"test/*.test.js\""},"type":"commonjs","version":"0.1.0"}
