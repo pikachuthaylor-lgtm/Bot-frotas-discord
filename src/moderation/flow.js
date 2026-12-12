@@ -1,7 +1,7 @@
 'use strict';
 
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
-const { COR } = require('../identity');
+const { COR_CARMESIM } = require('../identity');
 const apagar = require('./apagar');
 
 // Fluxo compartilhado do apagar (slash é o caminho principal; o prefixo legado reusa): valida tudo antes de
@@ -50,8 +50,8 @@ function descreverPedido(pedido) {
 }
 
 function embedConfirmacaoApagar(pedido) {
-  return new EmbedBuilder().setColor(COR)
-    .setTitle('🧹 Confirmar limpeza da Central?')
+  return new EmbedBuilder().setColor(COR_CARMESIM)
+    .setTitle('Confirmar limpeza da Central?')
     .setDescription(
       `Ordem recebida: ${descreverPedido(pedido)}.\n\n`
       + 'Mensagens fixadas são preservadas. Mensagens com mais de 14 dias '

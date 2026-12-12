@@ -1,6 +1,6 @@
 'use strict';
 
-const { isAuthority } = require('../identity');
+const { isAuthority, arquivoBanner } = require('../identity');
 const { normalizarAcao } = require('../services/central');
 const { parseAnuncio } = require('./parser');
 const embeds = require('./embeds');
@@ -85,14 +85,14 @@ const comandos = [
         return ctx.message.channel.send({ embeds: [embeds.embedAnalise(nomeDoMembro(alvo), ctx.rng)] });
       }
       const status = await ctx.central.getStatus(ctx.message.guild.id);
-      return ctx.message.channel.send({ embeds: [embeds.embedApresentacao(ctx.config, status)] });
+      return ctx.message.channel.send({ embeds: [embeds.embedApresentacao(ctx.config, status)], files: [arquivoBanner()] });
     },
   },
   {
     nome: 'ajuda', uso: '!ajuda', categoria: 'Gerais',
     descricao: 'Painel com todas as ordens implementadas',
     async run(ctx) {
-      return ctx.message.channel.send({ embeds: [embeds.embedAjuda(gruposAjuda())] });
+      return ctx.message.channel.send({ embeds: [embeds.embedAjuda(gruposAjuda())], files: [arquivoBanner()] });
     },
   },
   {

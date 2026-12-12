@@ -2,7 +2,7 @@
 
 const crypto = require('crypto');
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
-const { COR } = require('../identity');
+const { COR_DOURADO, COR_CARMESIM, RODAPE, BANNER_URL, arquivoBanner } = require('../identity');
 const { botPode, PERMS_ENVIAR_EMBED } = require('../prefix/permissions');
 const { FleetJaExisteError } = require('../db');
 
@@ -15,12 +15,13 @@ const { FleetJaExisteError } = require('../db');
 //  - ordem: checagens -> atribuir cargo -> salvar banco -> log;
 //    se salvar falhar, o cargo atribuído é removido (rollback).
 
+// Identidade de cada frota: símbolo e cor próprios (visual Dinastia).
 const FROTAS = [
-  { id: 'PURIN', nome: 'PURIN', emoji: '🍮', lema: 'Doçura que esconde veneno.' },
-  { id: 'BLOODLINES', nome: 'BLOODLINES', emoji: '🩸', lema: 'O sangue reconhece os seus.' },
-  { id: 'DELTA', nome: 'DELTA', emoji: '🔺', lema: 'Precisão acima de tudo.' },
-  { id: 'SOL', nome: 'SOL', emoji: '☀️', lema: 'A luz que não se apaga.' },
-  { id: 'CARMESIM', nome: 'CARMESIM', emoji: '🟥', lema: 'Vermelho como a Central.' },
+  { id: 'PURIN', nome: 'PURIN', emoji: '🍮', cor: 0xf2c14e, lema: 'Doçura que esconde veneno.' },
+  { id: 'BLOODLINES', nome: 'BLOODLINES', emoji: '🩸', cor: 0xa31621, lema: 'O sangue reconhece os seus.' },
+  { id: 'DELTA', nome: 'DELTA', emoji: '🔺', cor: 0x3fa7ff, lema: 'Precisão acima de tudo.' },
+  { id: 'SOL', nome: 'SOL', emoji: '☀️', cor: 0xffb020, lema: 'A luz que não se apaga.' },
+  { id: 'CARMESIM', nome: 'CARMESIM', emoji: '🟥', cor: 0x8b0000, lema: 'Vermelho como a Central.' },
 ];
 const FROTA_POR_ID = Object.fromEntries(FROTAS.map((f) => [f.id, f]));
 const CONFIRMACAO_MS = 60 * 1000;
@@ -405,6 +406,7 @@ async function publicarPainelFixo({
       requerDinastia: Boolean(config && config.dinastiaCarmesimRoleId),
     })],
     components: botoesFrotas(),
+    files: [arquivoBanner()],
     allowedMentions: { parse: [] },
   });
   if (!mensagem || !mensagem.id) {
@@ -460,11 +462,18 @@ async function atualizarPainelFixo({ guild, config, store, logger = console }) {
       return false;
     }
     const contagens = await store.countFleets(guild.id);
+    // Editar sem `files` mantém o anexo existente (banner não duplica).
+    // Painel antigo, publicado antes do banner, recebe o arquivo uma vez.
+    const temAnexo = mensagem.attachments
+      && (typeof mensagem.attachments.size === 'number'
+        ? mensagem.attachments.size > 0
+        : Array.isArray(mensagem.attachments) && mensagem.attachments.length > 0);
     await mensagem.edit({
       embeds: [embedPainelFrotas(contagens, null, {
         requerDinastia: Boolean(config && config.dinastiaCarmesimRoleId),
       })],
       components: botoesFrotas(),
+      ...(temAnexo ? {} : { files: [arquivoBanner()] }),
       allowedMentions: { parse: [] },
     });
     return true;
@@ -498,10 +507,10 @@ async function registrarLogFrota({ guild, config, titulo, descricao, frota = nul
     }
     await canal.send({
       embeds: [new EmbedBuilder()
-        .setColor(COR)
+        .setColor(frota ? frota.cor : COR_DOURADO)
         .setTitle(titulo)
         .setDescription(descricao)
-        .setFooter({ text: frota ? `Frota ${frota.nome} · Central de Comando` : 'Central de Comando · Igris' })
+        .setFooter({ text: frota ? `Frota ${frota.nome} · Dinastia Carmesim` : RODAPE })
         .setTimestamp()],
       allowedMentions: { parse: [] },
     });
@@ -548,25 +557,34 @@ function createPendentesFrota() {
 // --- Embeds e botões ---
 
 function embedPainelFrotas(contagens = {}, minhaFrota = null, { requerDinastia = false } = {}) {
-  const linhas = FROTAS.map((f) => {
-    const total = contagens[f.id] || 0;
-    return `${f.emoji} **${f.nome}** — ${total} ${total === 1 ? 'membro' : 'membros'} · *${f.lema}*`;
-  });
   const totalGeral = FROTAS.reduce((soma, f) => soma + (contagens[f.id] || 0), 0);
   const embed = new EmbedBuilder()
-    .setColor(COR)
-    .setTitle('🏴 FROTAS DA CENTRAL')
+    .setColor(COR_DOURADO)
+    .setTitle('Frotas da Dinastia')
     .setDescription(
       'Escolha sua frota, soldado. Cada membro pertence a **uma única frota** '
       + 'e a escolha é **permanente** — pense bem antes de confirmar.'
       + (requerDinastia
         ? '\n\n👑 Somente membros com o cargo **DINASTIA CARMESIM** podem escolher uma frota.'
-        : '')
-      + '\n\n'
-      + linhas.join('\n')
-      + `\n\n🏴 **Total:** ${totalGeral} ${totalGeral === 1 ? 'membro' : 'membros'} nas frotas da Central.`,
+        : ''),
     )
-    .setFooter({ text: 'Central de Comando · Igris' });
+    .addFields(
+      ...FROTAS.map((f) => {
+        const total = contagens[f.id] || 0;
+        return {
+          name: `${f.emoji} ${f.nome}`,
+          value: `**${total}** ${total === 1 ? 'membro' : 'membros'}\n*${f.lema}*`,
+          inline: true,
+        };
+      }),
+      {
+        name: 'Total',
+        value: `🏴 **${totalGeral}** ${totalGeral === 1 ? 'membro' : 'membros'} nas frotas`,
+        inline: true,
+      },
+    )
+    .setImage(BANNER_URL)
+    .setFooter({ text: RODAPE });
   if (minhaFrota) {
     const frota = frotaValida(minhaFrota.fleet || minhaFrota);
     if (frota) {
@@ -593,7 +611,7 @@ function botoesFrotas() {
 
 function embedConfirmacaoFrota(frota) {
   return new EmbedBuilder()
-    .setColor(COR)
+    .setColor(frota.cor)
     .setTitle(`${frota.emoji} Entrar para a frota ${frota.nome}?`)
     .setDescription(
       `*${frota.lema}*\n\n`
@@ -601,30 +619,41 @@ function embedConfirmacaoFrota(frota) {
       + 'poderá trocar de frota — somente um Developer pode resetar.\n\n'
       + 'Tem certeza, soldado?',
     )
-    .setFooter({ text: 'Central de Comando · Igris' });
+    .setFooter({ text: RODAPE });
 }
 
 function botoesConfirmacaoFrota(token) {
   return [new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(`frota:confirmar:${token}`)
-      .setLabel('Confirmar escolha permanente').setEmoji('🏴').setStyle(ButtonStyle.Danger),
+      .setLabel('Confirmar escolha permanente').setEmoji('🏴').setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId(`frota:cancelar:${token}`)
       .setLabel('Cancelar').setStyle(ButtonStyle.Secondary),
   )];
 }
 
+function embedSucessoFrota(frota) {
+  return new EmbedBuilder()
+    .setColor(frota.cor)
+    .setTitle(`${frota.emoji} Frota ${frota.nome}`)
+    .setDescription(
+      `Sua frota foi registrada na Central, soldado.\n*${frota.lema}*\n\n`
+      + 'A escolha é **permanente**. Honre as cores da sua frota.',
+    )
+    .setFooter({ text: RODAPE });
+}
+
 function embedConfirmacaoReset(nomeAlvo, registro) {
   const frota = registro ? frotaValida(registro.fleet) : null;
   return new EmbedBuilder()
-    .setColor(COR)
-    .setTitle('♻️ Resetar frota do membro?')
+    .setColor(COR_CARMESIM)
+    .setTitle('Resetar frota do membro?')
     .setDescription(
       `**${nomeAlvo}**${frota ? ` pertence à frota **${frota.emoji} ${frota.nome}**` : ' não tem frota registrada, mas carrega cargo de frota'}.\n\n`
       + 'O reset apaga o registro na Central e remove o(s) cargo(s) de frota. '
       + 'Depois, o membro poderá escolher uma nova frota.\n\n'
       + 'Confirmar, meu senhor?',
     )
-    .setFooter({ text: 'Central de Comando · Igris' });
+    .setFooter({ text: RODAPE });
 }
 
 function botoesConfirmacaoReset(token) {
@@ -656,6 +685,7 @@ module.exports = {
   embedPainelFrotas,
   botoesFrotas,
   embedConfirmacaoFrota,
+  embedSucessoFrota,
   botoesConfirmacaoFrota,
   embedConfirmacaoReset,
   botoesConfirmacaoReset,

@@ -1,16 +1,16 @@
 'use strict';
 
 const { EmbedBuilder } = require('discord.js');
-const { FRASE, COR, COR_PRETO } = require('../identity');
+const { FRASE, COR_DOURADO, COR_CARMESIM, COR_PRETO, RODAPE, BANNER_URL } = require('../identity');
 const { ROTULOS } = require('../services/central');
 
-function base(titulo) {
-  return new EmbedBuilder().setColor(COR).setTitle(titulo)
-    .setFooter({ text: 'Central de Comando · Igris' });
+function base(titulo, cor = COR_DOURADO) {
+  return new EmbedBuilder().setColor(cor).setTitle(titulo)
+    .setFooter({ text: RODAPE });
 }
 
 function embedApresentacao(config, status) {
-  return base('⚔️ IGRIS — Central de Comando')
+  return base('Igris — Central de Comando')
     .setDescription(
       `*“${FRASE}”*\n\n`
       + 'Cavaleiro das Sombras a serviço desta Central. '
@@ -20,7 +20,8 @@ function embedApresentacao(config, status) {
       { name: 'Sistema', value: ROTULOS[status] || ROTULOS.ligada, inline: true },
       { name: 'Comandos', value: '`/` (slash)', inline: true },
       { name: 'Ordens disponíveis', value: '`/ajuda`', inline: true },
-    );
+    )
+    .setImage(BANNER_URL);
 }
 
 const ATRIBUTOS = [
@@ -42,13 +43,13 @@ function analiseHumoristica(nome, rng = Math.random) {
 
 function embedAnalise(nome, rng) {
   const { linhas } = analiseHumoristica(nome, rng);
-  return base('🔎 Análise da Central')
+  return base('Análise da Central')
     .setDescription(`Relatório sobre **${nome}**, conforme solicitado.\n\n${linhas.join('\n')}`)
     .setFooter({ text: 'Análise humorística da Central · sem valor militar oficial' });
 }
 
 function embedAjuda(grupos) {
-  const embed = base('📜 Ordens da Central — Ajuda')
+  const embed = base('Ordens da Central — Ajuda')
     .setDescription('Todas as ordens da Central são slash commands: digite `/` e escolha.');
   for (const [categoria, comandos] of Object.entries(grupos)) {
     if (!comandos.length) continue;
@@ -57,7 +58,7 @@ function embedAjuda(grupos) {
       value: comandos.map((c) => `\`${c.uso}\` — ${c.descricao}`).join('\n'),
     });
   }
-  return embed;
+  return embed.setImage(BANNER_URL);
 }
 
 function formatarData(data) {
@@ -69,35 +70,35 @@ function formatarData(data) {
 
 // dados: { nome, id, entrada, contaCriada, cargos:[], frota }
 function embedUserinfo(dados) {
-  return base(`👤 ${dados.nome}`)
+  return base(dados.nome)
     .addFields(
       { name: 'ID', value: `\`${dados.id}\``, inline: true },
       { name: 'Frota', value: dados.frota || 'Sem frota', inline: true },
-      { name: 'Entrou no servidor', value: formatarData(dados.entrada) },
-      { name: 'Conta criada', value: formatarData(dados.contaCriada) },
+      { name: 'Entrou no servidor', value: formatarData(dados.entrada), inline: true },
+      { name: 'Conta criada', value: formatarData(dados.contaCriada), inline: true },
       { name: 'Cargos', value: dados.cargos && dados.cargos.length ? dados.cargos.join(', ') : 'Nenhum cargo' },
     );
 }
 
 function embedAnuncio(texto, autorNome) {
-  return new EmbedBuilder().setColor(COR)
-    .setTitle('📣 COMUNICADO DA CENTRAL')
+  return new EmbedBuilder().setColor(COR_CARMESIM)
+    .setTitle('Comunicado da Central')
     .setDescription(texto)
-    .setFooter({ text: autorNome ? `Ordem de ${autorNome} · Central de Comando` : 'Central de Comando' })
+    .setFooter({ text: autorNome ? `Ordem de ${autorNome} · Dinastia Carmesim` : RODAPE })
     .setTimestamp();
 }
 
 function embedCentral(resultado) {
   return new EmbedBuilder()
-    .setColor(resultado.status === 'desligada' ? COR_PRETO : COR)
+    .setColor(resultado.status === 'desligada' ? COR_PRETO : COR_CARMESIM)
     .setTitle(resultado.titulo)
     .setDescription(`${resultado.texto}\n\n*“${FRASE}”*`)
-    .setFooter({ text: 'Central de Comando · Igris' })
+    .setFooter({ text: RODAPE })
     .setTimestamp();
 }
 
 function embedRecusa() {
-  return base('⛔ Ordem recusada')
+  return base('Ordem recusada', COR_CARMESIM)
     .setDescription('Perdão, soldado. Esta ordem é restrita ao proprietário e aos Developers da Central.');
 }
 

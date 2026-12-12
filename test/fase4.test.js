@@ -370,7 +370,7 @@ test('slash /zoar romance, /julgar e /bomdia respondem com embed', async (t) => 
 
   const julgar = fakeInteraction({ commandName: 'julgar', alvo });
   await handlers.handleInteraction(julgar.interaction);
-  assert.match(julgar.respostas[0].payload.embeds[0].toJSON().title, /TRIBUNAL/);
+  assert.match(julgar.respostas[0].payload.embeds[0].toJSON().title, /Tribunal da Central/);
 
   const bomdia = fakeInteraction({ commandName: 'bomdia' });
   await handlers.handleInteraction(bomdia.interaction);
@@ -474,7 +474,7 @@ test('prefixo legado reativado: !zoar romance, !julgar, !boanoite e uso inválid
 
   const julgar = fakeMessage({ content: '!julgar <@42>' });
   await handler.handleMessage(julgar.message);
-  assert.match(julgar.enviadas[0].embeds[0].toJSON().title, /TRIBUNAL/);
+  assert.match(julgar.enviadas[0].embeds[0].toJSON().title, /Tribunal da Central/);
 
   const noite = fakeMessage({ content: '!boanoite' });
   await handler.handleMessage(noite.message);

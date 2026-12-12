@@ -8,7 +8,7 @@ os atributos e golpes já estão estruturados para isso.
 ## Sombras (Etapa 1, online)
 
 - `/igris` — **Central de Comando** (comando principal, sem depender de prefixo):
-  embed carmesim com status real e botões 🖤 Minha sombra, ⚔️ Invocar sombra,
+  embed dourado Dinastia Carmesim com banner, status real e botões 🖤 Minha sombra, ⚔️ Invocar sombra,
   📜 Ajuda, 👤 Meu perfil e 🏆 Ranking (respostas pessoais ephemeral), mais o
   controle de status da Central (Ligada/Manutenção/Desligada/Reativada), visível
   para todos e operável só por dono/Developer
@@ -26,7 +26,7 @@ os atributos e golpes já estão estruturados para isso.
 
 ## Fase 3 — Identidade e comandos gerais (tudo slash)
 
-Identidade carmesim `#8B0000`/preto, personalidade formal e leal: dono do
+Identidade **anime limpo dourado** (Estilo 3, escolhido pelo VØID): dourado `#C9A227` principal, carmesim `#8B0000` como acento, preto, banner próprio `assets/banner-dinastia.png` nos painéis principais, rodapé "Dinastia Carmesim · Igris", personalidade formal e leal: dono do
 servidor e cargo **Developer** são autoridades ("meu senhor").
 
 **Decisão do VØID (2026-12-12): todos os comandos são slash (`/`).** O
@@ -233,7 +233,7 @@ src/
   index.js          inicialização, login e registro de slash commands
   commands.js       definição dos slash commands
   handlers.js       slash commands e botões
-  embeds.js         visual da Central e das sombras (carmesim/preto)
+  embeds.js         visual da Central e das sombras (dourado Dinastia)
   logic.js          lógica pura: sorteio, stats, decaimento, cuidados, moedas
   db.js             PostgreSQL (DATABASE_URL) ou JSON local
   config.js         variáveis de ambiente

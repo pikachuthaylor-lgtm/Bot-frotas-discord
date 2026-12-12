@@ -67,7 +67,8 @@ test('config: padrões da especificação e env sobrescreve', () => {
   assert.equal(config.guildId, PADROES.guildId);
   assert.equal(config.developerRoleId, '1542329592079974542');
   assert.equal(config.fleetLogChannelId, '1573845871806779563');
-  assert.equal(config.cor, 0x8b0000);
+  assert.equal(config.cor, 0xc9a227);
+  assert.equal(config.corAcento, 0x8b0000);
   const outro = loadConfig({ PREFIX: '?', GUILD_ID: '123', PREFIX_ENABLED: 'true' });
   assert.equal(outro.prefixo, '?');
   assert.equal(outro.guildId, '123');
@@ -173,7 +174,7 @@ test('fallback de intents: disallowed cai para mínimas, outro erro propaga', as
 test('userinfo: formatação com frota vazia', () => {
   const embed = embedUserinfo({ nome: 'Tester', id: '42', entrada: new Date(0), contaCriada: new Date(0), cargos: [], frota: null });
   const json = embed.toJSON();
-  assert.equal(json.color, 0x8b0000);
+  assert.equal(json.color, 0xc9a227);
   const campos = Object.fromEntries(json.fields.map((f) => [f.name, f.value]));
   assert.equal(campos.Frota, 'Sem frota');
   assert.match(campos.ID, /42/);
@@ -259,7 +260,7 @@ test('smoke: !central manutenção bloqueia membro comum, Developer continua', a
   const handler = createPrefixHandler({ store, config: { ...config, prefixEnabled: true }, apagarAposMs: 0 });
   const c = fakeMessage({ content: '!central manutenção', autoridade: true });
   await handler.handleMessage(c.message);
-  assert.match(c.enviados[0].embeds[0].toJSON().title, /MANUTENÇÃO/);
+  assert.match(c.enviados[0].embeds[0].toJSON().title, /manutenção/);
   const membro = fakeMessage({ content: '!userinfo' });
   await handler.handleMessage(membro.message);
   assert.match(String(membro.enviados[0]), /manutenção/);

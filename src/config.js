@@ -9,7 +9,8 @@ const PADROES = {
   developerRoleId: '1542329592079974542',
   fleetLogChannelId: '1573845871806779563',
   dinastiaCarmesimRoleId: '1508495133648224266',
-  cor: 0x8b0000, // vermelho-carmesim
+  cor: 0xc9a227, // dourado Dinastia Carmesim (principal)
+  corAcento: 0x8b0000, // carmesim (acento: Central/status/perigo)
   corPreto: 0x0a0a0a,
 };
 
@@ -32,6 +33,7 @@ function loadConfig(env = process.env) {
     // desligado por padrão e só volta com PREFIX_ENABLED=true.
     prefixEnabled: boolEnv(env, 'PREFIX_ENABLED', false),
     cor: PADROES.cor,
+    corAcento: PADROES.corAcento,
     corPreto: PADROES.corPreto,
     token: env.DISCORD_TOKEN || null,
     clientId: env.CLIENT_ID || null,

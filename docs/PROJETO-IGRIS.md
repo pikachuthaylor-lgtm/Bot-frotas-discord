@@ -6,7 +6,7 @@ Bot Discord Igris, Cavaleiro das Sombras de Solo Leveling. Node.js, discord.js, 
 - Comandos: **todos slash (`/`)** — decisão do VØID em 2026-12-12, substituindo o prefixo original `!` (legado desligado por padrão, só volta com `PREFIX_ENABLED=true`)
 - Personalidade: leal, formal, respeitoso, inteligente, estratégico. Trata proprietário como "meu senhor" e membros com cargo Developer como autoridades; lealdade a todos os desenvolvedores.
 - Frase: "Às suas ordens, meu senhor. Sua vontade é minha prioridade."
-- Visual: vermelho-carmesim #8B0000, preto/tons escuros, Solo Leveling, embeds elaborados, imagens/GIFs funcionais, estilo Central de Comando.
+- Visual: **Estilo 3, anime limpo dourado** (escolhido pelo VØID em 2026-12-12, pensando nas frotas): dourado #C9A227 principal, carmesim #8B0000 como acento (Central/status/perigo), preto, banner DINASTIA CARMESIM próprio, títulos limpos, campos lado a lado, rodapé "Dinastia Carmesim · Igris".
 
 ## Configuração
 - Servidor ID: 1495972559378976828
@@ -115,3 +115,22 @@ Bot Discord Igris, Cavaleiro das Sombras de Solo Leveling. Node.js, discord.js, 
   O bot nunca atribui nem remove esse cargo.
 - /frotas individual continua como consulta ephemeral; caminho principal
   é o painel fixo no canal de frotas. Botão Frotas na Central continua.
+
+## Atualização 2026-12-12 — estética Dinastia Carmesim (Estilo 3)
+- VØID escolheu o "Estilo 3, anime limpo dourado" pensando nas frotas.
+  Tema centralizado em src/identity.js: dourado #C9A227 principal,
+  carmesim #8B0000 acento, preto, rodapé "Dinastia Carmesim · Igris",
+  títulos limpos (no máximo um símbolo).
+- Banner próprio assets/banner-dinastia.png (gerado por
+  scripts/gerar-banner.py, arte original sem imagem externa), anexado
+  via attachment:// na Central /igris, painel de frotas (fixo e
+  /frotas) e ajuda. Edições do painel fixo/Central não duplicam o
+  anexo: só anexa na abertura/publicação ou se a mensagem ainda não
+  tiver anexo. Painel de frotas já publicado antes do redesign deve
+  ser republicado com /painel-frotas para pegar o visual novo completo.
+- Cada frota com cor e símbolo próprios; painel com campos inline por
+  frota + total; confirmação, sucesso e log na cor da frota.
+- Sombras: cartão em grade (nível/rank/moedas, stats inline, barra de
+  XP e de cuidados), cor da raridade mantida.
+- Nenhuma regra, comando, customId, permissão ou banco foi alterado:
+  só estética e textos de apresentação.

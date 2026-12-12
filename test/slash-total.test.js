@@ -173,7 +173,7 @@ test('/anunciar: autoridade publica neutralizado, confirma ephemeral', async (t)
   await handlers.handleInteraction(anuncio.interaction);
   assert.equal(anuncio.enviados.length, 1);
   const embed = anuncio.enviados[0].embeds[0].toJSON();
-  assert.match(embed.title, /COMUNICADO DA CENTRAL/);
+  assert.match(embed.title, /Comunicado da Central/);
   assert.ok(embed.description.includes('@\u200beveryone'));
   assert.ok(embed.description.includes('@\u200bhere'));
   assert.deepEqual(anuncio.enviados[0].allowedMentions, { parse: [] });
@@ -218,7 +218,7 @@ test('/central: autoridade muda status, confirma ephemeral e persiste', async (t
   await handlers.handleInteraction(mudanca.interaction);
   assert.equal(mudanca.respostas[0].tipo, 'reply');
   assert.equal(mudanca.respostas[0].payload.ephemeral, true);
-  assert.match(mudanca.respostas[0].payload.embeds[0].toJSON().title, /MANUTENÇÃO/);
+  assert.match(mudanca.respostas[0].payload.embeds[0].toJSON().title, /manutenção/);
   assert.deepEqual(mudanca.respostas[0].payload.allowedMentions, { parse: [] });
   assert.equal(await createCentralService(store).getStatus(config.guildId), 'manutencao');
 
@@ -226,7 +226,7 @@ test('/central: autoridade muda status, confirma ephemeral e persiste', async (t
     commandName: 'central', status: 'reativada', dono: true,
   });
   await handlers.handleInteraction(volta.interaction);
-  assert.match(volta.respostas[0].payload.embeds[0].toJSON().title, /REATIVADA/);
+  assert.match(volta.respostas[0].payload.embeds[0].toJSON().title, /reativada/);
   assert.equal(await createCentralService(store).getStatus(config.guildId), 'ligada');
 });
 

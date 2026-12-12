@@ -4,10 +4,10 @@
 // Estados internos: 'ligada' | 'manutencao' | 'desligada'.
 // A ação 'reativada' volta para 'ligada' com mensagem própria.
 const ACOES = {
-  ligada: { status: 'ligada', titulo: '🟢 CENTRAL LIGADA', texto: 'Todos os sistemas operacionais. A Central de Igris está online e aguardando ordens.' },
-  manutencao: { status: 'manutencao', titulo: '🟡 CENTRAL EM MANUTENÇÃO', texto: 'Sistemas em manutenção programada. Comandos restritos às autoridades até novo aviso.' },
-  desligada: { status: 'desligada', titulo: '🔴 CENTRAL DESLIGADA', texto: 'Central desligada por ordem superior. Sistemas em repouso até a reativação.' },
-  reativada: { status: 'ligada', titulo: '🟢 CENTRAL REATIVADA', texto: 'Central reativada. Todos os sistemas restaurados e operacionais.' },
+  ligada: { status: 'ligada', titulo: 'Central ligada', texto: 'Todos os sistemas operacionais. A Central de Igris está online e aguardando ordens.' },
+  manutencao: { status: 'manutencao', titulo: 'Central em manutenção', texto: 'Sistemas em manutenção programada. Comandos restritos às autoridades até novo aviso.' },
+  desligada: { status: 'desligada', titulo: 'Central desligada', texto: 'Central desligada por ordem superior. Sistemas em repouso até a reativação.' },
+  reativada: { status: 'ligada', titulo: 'Central reativada', texto: 'Central reativada. Todos os sistemas restaurados e operacionais.' },
 };
 
 const ROTULOS = {

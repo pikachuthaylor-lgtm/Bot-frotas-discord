@@ -162,7 +162,9 @@ function tokenDaConfirmacao(payload) {
 }
 
 function descricao(payload) {
-  return payload.embeds[0].toJSON().description;
+  const json = payload.embeds[0].toJSON();
+  const campos = (json.fields || []).map((f) => `${f.name} ${f.value}`).join('\n');
+  return `${json.description}\n${campos}`;
 }
 
 async function publicarPainel(handlers, guild, dev) {
@@ -214,7 +216,7 @@ test('/painel-frotas publica painel oficial, salva referência e republicar troc
   assert.equal(ref1.message_id, 'msg-painel-1');
   const mensagem1 = guild._canalPainel.mensagens.get('msg-painel-1');
   assert.match(descricao(mensagem1.payload), /DINASTIA CARMESIM/);
-  assert.match(descricao(mensagem1.payload), /\*\*Total:\*\* 0 membros/);
+  assert.match(descricao(mensagem1.payload), /Total[\s\S]*\*\*0\*\* membros/);
 
   await publicarPainel(handlers, guild, dev);
   const ref2 = await store.getFleetPanel(guild.id);
@@ -236,7 +238,7 @@ test('escolha pelo painel fixo: confirmação ephemeral, painel só muda contage
   const { clique, confirmar } = await escolherViaBotao(handlers, guild, member, 'PURIN');
   // Confirmação e resultado são só para quem clicou (ephemeral/update dela).
   assert.equal(clique.respostas[0].payload.ephemeral, true);
-  assert.match(confirmar.respostas[0].payload.content, /PURIN/);
+  assert.match(confirmar.respostas[0].payload.embeds[0].toJSON().title, /PURIN/);
   assert.equal((await store.getFleet(guild.id, 'user1')).fleet, 'PURIN');
   assert.equal(member.roles.cache.has('role-PURIN'), true);
   // Cargo de entrada nunca é mexido.
@@ -245,8 +247,8 @@ test('escolha pelo painel fixo: confirmação ephemeral, painel só muda contage
   // Painel fixo continua no canal, editado só com as contagens novas.
   assert.equal(mensagem.apagada, false);
   assert.equal(mensagem.edicoes.length, 1);
-  assert.match(descricao(mensagem.payload), /PURIN\*\* — 1 membro/);
-  assert.match(descricao(mensagem.payload), /\*\*Total:\*\* 1 membro/);
+  assert.match(descricao(mensagem.payload), /PURIN[\s\S]*\*\*1\*\* membro/);
+  assert.match(descricao(mensagem.payload), /Total[\s\S]*\*\*1\*\* membro/);
   const botoes = mensagem.payload.components.map((l) => l.toJSON().components.map((b) => b.label));
   assert.deepEqual(botoes, [['PURIN', 'BLOODLINES', 'DELTA'], ['SOL', 'CARMESIM']]);
 });
@@ -260,7 +262,7 @@ test('reset atualiza as contagens do painel fixo', async (t) => {
   await publicarPainel(handlers, guild, dev);
   await escolherViaBotao(handlers, guild, member, 'DELTA');
   const mensagem = guild._canalPainel.mensagens.get('msg-painel-1');
-  assert.match(descricao(mensagem.payload), /\*\*Total:\*\* 1 membro/);
+  assert.match(descricao(mensagem.payload), /Total[\s\S]*\*\*1\*\* membro/);
 
   const pedido = fakeInteraction(guild, dev, { commandName: 'frota-resetar', alvo: member });
   await handlers.handleInteraction(pedido.interaction);
@@ -269,8 +271,8 @@ test('reset atualiza as contagens do painel fixo', async (t) => {
   await handlers.handleInteraction(confirmar.interaction);
 
   assert.equal(await store.getFleet(guild.id, 'user1'), null);
-  assert.match(descricao(mensagem.payload), /DELTA\*\* — 0 membros/);
-  assert.match(descricao(mensagem.payload), /\*\*Total:\*\* 0 membros/);
+  assert.match(descricao(mensagem.payload), /DELTA[\s\S]*\*\*0\*\* membros/);
+  assert.match(descricao(mensagem.payload), /Total[\s\S]*\*\*0\*\* membros/);
 });
 
 test('painel fixo sumido não quebra a escolha', async (t) => {
@@ -283,7 +285,7 @@ test('painel fixo sumido não quebra a escolha', async (t) => {
   guild._canalPainel.mensagens.delete('msg-painel-1'); // alguém apagou o painel
 
   const { confirmar } = await escolherViaBotao(handlers, guild, member, 'SOL');
-  assert.match(confirmar.respostas[0].payload.content, /SOL/);
+  assert.match(confirmar.respostas[0].payload.embeds[0].toJSON().title, /SOL/);
   assert.equal((await store.getFleet(guild.id, 'user1')).fleet, 'SOL');
   assert.equal(member.roles.cache.has('role-SOL'), true);
 });

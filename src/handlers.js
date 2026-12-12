@@ -7,7 +7,7 @@ const embeds = require('./embeds');
 const prefixEmbeds = require('./prefix/embeds');
 const { gruposAjuda } = require('./commands');
 const { createCentralService, normalizarAcao } = require('./services/central');
-const { isAuthority } = require('./identity');
+const { isAuthority, COR_CARMESIM, RODAPE, arquivoBanner } = require('./identity');
 const { botPode, PERMS_ENVIAR_EMBED, neutralizarMencoes } = require('./prefix/permissions');
 const { PetJaExisteError } = require('./db');
 const { createCooldowns } = require('./fun/cooldown');
@@ -103,12 +103,16 @@ function createHandlers({
       components: embeds.botoesPainel(),
       allowedMentions: { parse: [] },
     };
+    // Banner anexado uma vez, na abertura; ao atualizar o painel o anexo
+    // existente é mantido (não duplica a cada clique de status).
+    if (!atualizar) payload.files = [arquivoBanner()];
     return atualizar ? interaction.update(payload) : interaction.reply(payload);
   }
 
   async function ajuda(interaction) {
     return interaction.reply({
       embeds: [prefixEmbeds.embedAjuda(gruposAjuda())],
+      files: [arquivoBanner()],
       ephemeral: true,
       allowedMentions: { parse: [] },
     });
@@ -335,13 +339,14 @@ function createHandlers({
     const especie = speciesById(pet.species_id);
     const custo = config.releaseCostCoins;
     const embed = new EmbedBuilder()
-      .setColor(0x8b0000)
-      .setTitle('🌫️ Liberar sua sombra?')
+      .setColor(COR_CARMESIM)
+      .setTitle('Liberar sua sombra?')
       .setDescription(
         `**${especie.nome}** voltará para as sombras para sempre, com todo o nível e XP.\n`
         + `Custo: **${custo} 🪙** · Seu saldo: **${usuario.coins} 🪙**\n\n`
         + 'Depois você poderá invocar uma nova sombra.',
-      );
+      )
+      .setFooter({ text: RODAPE });
     const botoes = new ActionRowBuilder().addComponents(
       new ButtonBuilder().setCustomId(`liberar:confirmar:${interaction.user.id}`)
         .setLabel(`Confirmar (${custo} moedas)`).setStyle(ButtonStyle.Danger)
@@ -542,6 +547,7 @@ function createHandlers({
         requerDinastia: Boolean(config.dinastiaCarmesimRoleId),
       })],
       components: frotas.botoesFrotas(),
+      files: [arquivoBanner()],
       ephemeral,
       allowedMentions: { parse: [] },
     });
@@ -649,9 +655,9 @@ function createHandlers({
       });
     }
     return interaction.update({
-      content: `🏴 **${resultado.frota.emoji} ${resultado.frota.nome}** — sua frota foi registrada na Central, soldado. `
-        + `*${resultado.frota.lema}* A escolha é permanente.`,
-      embeds: [], components: [], allowedMentions: { parse: [] },
+      content: null,
+      embeds: [frotas.embedSucessoFrota(resultado.frota)],
+      components: [], allowedMentions: { parse: [] },
     });
   }
 

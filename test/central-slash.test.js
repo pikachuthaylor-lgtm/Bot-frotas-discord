@@ -122,7 +122,7 @@ test('/igris abre Central com frase, status, comandos slash e botões', async (t
   assert.equal(respostas.length, 1);
   const payload = respostas[0].payload;
   const embed = payload.embeds[0].toJSON();
-  assert.equal(embed.color, 0x8b0000);
+  assert.equal(embed.color, 0xc9a227);
   assert.match(embed.title, /Central de Comando/);
   assert.match(embed.description, /Às suas ordens, meu senhor/);
   const campos = Object.fromEntries(embed.fields.map((f) => [f.name, f.value]));
@@ -217,7 +217,7 @@ test('controle da Central: autoridade muda, painel atualiza e persiste', async (
   await handlers.handleInteraction(mudanca.interaction);
 
   assert.equal(mudanca.respostas[0].tipo, 'update');
-  assert.match(mudanca.respostas[0].payload.content, /MANUTENÇÃO/);
+  assert.match(mudanca.respostas[0].payload.content, /manutenção/);
   assert.deepEqual(mudanca.respostas[0].payload.allowedMentions, { parse: [] });
   const campos = Object.fromEntries(
     mudanca.respostas[0].payload.embeds[0].toJSON().fields.map((f) => [f.name, f.value]),

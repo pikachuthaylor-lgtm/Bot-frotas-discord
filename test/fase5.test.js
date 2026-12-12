@@ -178,7 +178,8 @@ test('/frotas: painel 3+2 com contagens; Central tem botão Frotas', async (t) =
     ['PURIN', 'BLOODLINES', 'DELTA'],
     ['SOL', 'CARMESIM'],
   ]);
-  assert.match(payload.embeds[0].toJSON().description, /DELTA\*\* — 2 membros/);
+  assert.match(JSON.stringify(payload.embeds[0].toJSON().fields), /DELTA/);
+  assert.match(JSON.stringify(payload.embeds[0].toJSON().fields), /\*\*2\*\* membros/);
   assert.match(payload.embeds[0].toJSON().description, /permanente/);
 
   const central = fakeInteraction(guild, member, { commandName: 'igris' });
@@ -225,7 +226,7 @@ test('sucesso: atribui cargo existente, salva, loga; segunda escolha recusada', 
   const confirmar = fakeInteraction(guild, member, { customId: `frota:confirmar:${token}` });
   await handlers.handleInteraction(confirmar.interaction);
 
-  assert.match(confirmar.respostas[0].payload.content, /CARMESIM/);
+  assert.match(confirmar.respostas[0].payload.embeds[0].toJSON().title, /CARMESIM/);
   assert.equal(member.roles.cache.has('role-CARMESIM'), true);
   assert.equal((await store.getFleet(config.guildId, 'user1')).fleet, 'CARMESIM');
   assert.equal(guild._logs.length, 1);
@@ -243,7 +244,7 @@ test('sucesso: atribui cargo existente, salva, loga; segunda escolha recusada', 
   const painel = fakeInteraction(guild, member, { commandName: 'frotas' });
   await handlers.handleInteraction(painel.interaction);
   const campos = painel.respostas[0].payload.embeds[0].toJSON().fields;
-  assert.match(campos[0].value, /CARMESIM/);
+  assert.match(campos.map((c) => `${c.name} ${c.value}`).join('\n'), /Sua frota[\s\S]*CARMESIM/);
 });
 
 test('cargo inexistente: não salva, não atribui, avisa o motivo', async (t) => {
