@@ -10,6 +10,10 @@ const { createCentralService, normalizarAcao } = require('./services/central');
 const { isAuthority } = require('./identity');
 const { botPode, PERMS_ENVIAR_EMBED } = require('./prefix/permissions');
 const { PetJaExisteError } = require('./db');
+const { createCooldowns } = require('./fun/cooldown');
+const { createFunService } = require('./fun/service');
+const apagarMod = require('./moderation/apagar');
+const apagarFlow = require('./moderation/flow');
 
 const espera = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -21,8 +25,14 @@ function formatarTempo(ms) {
   return m ? `${h}h${String(m).padStart(2, '0')}` : `${h}h`;
 }
 
-function createHandlers({ store, config, rng = Math.random, suspenseMs = 1800 }) {
+function createHandlers({
+  store, config, rng = Math.random, suspenseMs = 1800,
+  cooldowns = createCooldowns(),
+  pendentesApagar = apagarMod.createPendentesApagar(),
+  agora = () => Date.now(), logger = console,
+}) {
   const central = createCentralService(store);
+  const fun = createFunService({ config, cooldowns, rng, agora });
   async function usuarioDe(interaction) {
     return store.getUser(interaction.guildId, interaction.user.id, config.initialCoins);
   }
@@ -280,6 +290,164 @@ function createHandlers({ store, config, rng = Math.random, suspenseMs = 1800 })
     });
   }
 
+  // Diversão slash respeita manutenção/desligada para membros comuns
+  // (autoridade continua operando). Sombras nunca são bloqueadas.
+  async function centralPermiteDiversao(interaction) {
+    if (isAuthority(interaction.member, config)) return true;
+    const status = await central.getStatus(interaction.guildId);
+    if (status === 'ligada') return true;
+    await interaction.reply({
+      content: status === 'manutencao'
+        ? '🟡 A Central está em manutenção, soldado. Aguarde a reativação.'
+        : '🔴 A Central está desligada, soldado.',
+      ephemeral: true,
+    });
+    return false;
+  }
+
+  function alvoDaInteracao(interaction) {
+    let user = null;
+    let member = null;
+    if (interaction.options) {
+      if (typeof interaction.options.getMember === 'function') {
+        try { member = interaction.options.getMember('membro'); } catch { member = null; }
+      }
+      if (typeof interaction.options.getUser === 'function') {
+        try { user = interaction.options.getUser('membro'); } catch { user = null; }
+      }
+    }
+    if (member && member.user) user = member.user;
+    if (!user) return null;
+    return { id: user.id, nome: nomeDoMembro(member, user.username), bot: Boolean(user.bot) };
+  }
+
+  async function responderFun(interaction, resultado) {
+    if (!resultado.ok) {
+      return interaction.reply({ content: resultado.mensagem, ephemeral: true, allowedMentions: { parse: [] } });
+    }
+    return interaction.reply({ embeds: [resultado.embed], allowedMentions: resultado.allowedMentions });
+  }
+
+  async function zoarSlash(interaction) {
+    if (!(await centralPermiteDiversao(interaction))) return undefined;
+    const categoriaBruta = interaction.options && typeof interaction.options.getString === 'function'
+      ? interaction.options.getString('categoria') : null;
+    return responderFun(interaction, fun.zoar({
+      guildId: interaction.guildId, userId: interaction.user.id,
+      alvo: alvoDaInteracao(interaction), categoriaBruta,
+    }));
+  }
+
+  async function julgarSlash(interaction) {
+    if (!(await centralPermiteDiversao(interaction))) return undefined;
+    return responderFun(interaction, fun.julgar({
+      guildId: interaction.guildId, userId: interaction.user.id,
+      alvo: alvoDaInteracao(interaction),
+    }));
+  }
+
+  async function saudacaoSlash(interaction, periodo) {
+    if (!(await centralPermiteDiversao(interaction))) return undefined;
+    return responderFun(interaction, fun.saudacao({
+      guildId: interaction.guildId, userId: interaction.user.id, periodo,
+    }));
+  }
+
+  async function apagarSlash(interaction) {
+    const opcoes = interaction.options || {};
+    const quantidade = typeof opcoes.getInteger === 'function' ? opcoes.getInteger('quantidade') : null;
+    const tudo = typeof opcoes.getBoolean === 'function' ? Boolean(opcoes.getBoolean('tudo')) : false;
+    const alvo = alvoDaInteracao(interaction);
+    const validacao = apagarFlow.validarApagar({
+      member: interaction.member,
+      canal: interaction.channel,
+      guild: interaction.guild,
+      config,
+      pedidoBruto: { tudo, alvoId: alvo ? alvo.id : null, quantidade },
+    });
+    if (!validacao.ok) {
+      return interaction.reply({ content: validacao.mensagem, ephemeral: true, allowedMentions: { parse: [] } });
+    }
+    const { pedido } = validacao;
+    if (apagarMod.precisaConfirmacao(pedido)) {
+      const token = pendentesApagar.criar({
+        userId: interaction.user.id,
+        guildId: interaction.guildId,
+        channelId: interaction.channel.id,
+        pedido,
+        excluirId: null,
+      }, agora());
+      return interaction.reply({
+        embeds: [apagarFlow.embedConfirmacaoApagar(pedido)],
+        components: apagarFlow.botoesConfirmacaoApagar(token),
+        ephemeral: true,
+        allowedMentions: { parse: [] },
+      });
+    }
+    const resultado = await apagarMod.executarApagar(interaction.channel, pedido, {
+      agora: agora(), logger,
+    });
+    return interaction.reply({
+      content: apagarFlow.textoResultado(resultado, pedido),
+      ephemeral: true, allowedMentions: { parse: [] },
+    });
+  }
+
+  async function apagarBotao(interaction, acao, token) {
+    if (acao === 'cancelar') {
+      const cancelou = pendentesApagar.cancelar(token, interaction.user.id);
+      return interaction.reply({
+        content: cancelou
+          ? '🧹 Limpeza cancelada, meu senhor. Nenhuma mensagem foi apagada.'
+          : '⚔️ Essa confirmação não é sua ou já expirou, soldado.',
+        ephemeral: true, allowedMentions: { parse: [] },
+      });
+    }
+    const consumo = pendentesApagar.consumir(token, {
+      userId: interaction.user.id,
+      guildId: interaction.guildId,
+      channelId: interaction.channel.id,
+    }, agora());
+    if (!consumo.ok) {
+      const textos = {
+        outro_usuario: '⚔️ Só quem chamou o comando pode confirmar, soldado.',
+        expirado: '⏳ A confirmação expirou, meu senhor. Chame o comando de novo.',
+        outro_canal: '⚔️ Confirmação inválida neste canal, soldado.',
+        inexistente: '⚔️ Essa confirmação não existe mais, soldado.',
+      };
+      return interaction.reply({
+        content: textos[consumo.motivo] || textos.inexistente,
+        ephemeral: true, allowedMentions: { parse: [] },
+      });
+    }
+    // Revalida permissões no momento da execução: nada apaga se algo mudou
+    // entre o pedido e a confirmação.
+    const validacao = apagarFlow.validarApagar({
+      member: interaction.member,
+      canal: interaction.channel,
+      guild: interaction.guild,
+      config,
+      pedidoBruto: consumo.pedido.pedido,
+    });
+    if (!validacao.ok) {
+      return interaction.reply({ content: validacao.mensagem, ephemeral: true, allowedMentions: { parse: [] } });
+    }
+    const resultado = await apagarMod.executarApagar(interaction.channel, validacao.pedido, {
+      excluirId: consumo.pedido.excluirId || null, agora: agora(), logger,
+    });
+    const payload = {
+      content: apagarFlow.textoResultado(resultado, validacao.pedido),
+      embeds: [], components: [], allowedMentions: { parse: [] },
+    };
+    // Confirmação vinda do prefixo é mensagem pública: atualiza ela.
+    // Vinda do slash é ephemeral: update também funciona.
+    try {
+      return await interaction.update(payload);
+    } catch {
+      return interaction.reply({ ...payload, ephemeral: true });
+    }
+  }
+
   async function handleInteraction(interaction) {
     if (!interaction.inGuild()) {
       if (interaction.isRepliable()) {
@@ -295,11 +463,18 @@ function createHandlers({ store, config, rng = Math.random, suspenseMs = 1800 })
       if (interaction.commandName === 'invocar') return invocar(interaction);
       if (interaction.commandName === 'minha-sombra') return mostrarCartao(interaction);
       if (interaction.commandName === 'ranking-sombras') return ranking(interaction);
+      if (interaction.commandName === 'zoar') return zoarSlash(interaction);
+      if (interaction.commandName === 'julgar') return julgarSlash(interaction);
+      if (['bomdia', 'boatarde', 'boanoite'].includes(interaction.commandName)) {
+        return saudacaoSlash(interaction, interaction.commandName);
+      }
+      if (interaction.commandName === 'apagar') return apagarSlash(interaction);
       return undefined;
     }
 
     if (interaction.isButton()) {
       const [grupo, acao, ownerId] = interaction.customId.split(':');
+      if (grupo === 'apagar') return apagarBotao(interaction, acao, ownerId);
       if (grupo === 'central') {
         if (acao === 'minha') return mostrarCartao(interaction, { ephemeral: true });
         if (acao === 'invocar') return invocar(interaction, { ephemeral: true });

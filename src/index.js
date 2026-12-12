@@ -7,6 +7,8 @@ const { commands } = require('./commands');
 const { createHandlers } = require('./handlers');
 const { createPrefixHandler } = require('./prefix/handler');
 const { loginComFallback } = require('./intents');
+const { createCooldowns } = require('./fun/cooldown');
+const { createPendentesApagar } = require('./moderation/apagar');
 
 async function main() {
   const config = loadConfig();
@@ -21,8 +23,13 @@ async function main() {
     ? '🗄️ Banco: PostgreSQL (DATABASE_URL)'
     : '🗄️ Banco: arquivo JSON local (defina DATABASE_URL para usar PostgreSQL)');
 
-  const handlers = createHandlers({ store, config });
-  const prefixo = createPrefixHandler({ store, config });
+  // Cooldowns e confirmações de moderação compartilhados entre prefixo e
+  // slash: o mesmo usuário não fura o cooldown alternando o caminho, e o
+  // botão de confirmação do !apagar é tratado pelo handler de interações.
+  const cooldowns = createCooldowns();
+  const pendentesApagar = createPendentesApagar();
+  const handlers = createHandlers({ store, config, cooldowns, pendentesApagar });
+  const prefixo = createPrefixHandler({ store, config, cooldowns, pendentesApagar });
 
   function criarClient(intents) {
     const client = new Client({ intents });

@@ -29,6 +29,8 @@ function loadConfig(env = process.env) {
     developerRoleId: env.DEVELOPER_ROLE_ID || PADROES.developerRoleId,
     fleetLogChannelId: env.FLEET_LOG_CHANNEL_ID || PADROES.fleetLogChannelId,
     databaseUrl: env.DATABASE_URL || null,
+    // GIF opcional da zoação: só https, nunca depender de GIF quebrado.
+    zoarGifUrl: /^https:\/\//.test(env.ZOAR_GIF_URL || '') ? env.ZOAR_GIF_URL : null,
     // Decisão do VØID ainda pendente: custo para liberar a sombra e invocar outra.
     releaseCostCoins: intEnv(env, 'RELEASE_COST_COINS', 500),
     initialCoins: intEnv(env, 'INITIAL_COINS', 250),

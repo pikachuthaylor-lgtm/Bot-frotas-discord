@@ -93,7 +93,10 @@ function botoesDoPainel(payload) {
 
 test('slash registrados: /igris, /ajuda, /userinfo [membro] e sombras', () => {
   const nomes = commands.map((c) => c.name);
-  assert.deepEqual(nomes, ['igris', 'ajuda', 'userinfo', 'invocar', 'minha-sombra', 'ranking-sombras']);
+  assert.deepEqual(nomes, [
+    'igris', 'ajuda', 'userinfo', 'invocar', 'minha-sombra', 'ranking-sombras',
+    'zoar', 'julgar', 'bomdia', 'boatarde', 'boanoite', 'apagar',
+  ]);
   const userinfo = commands.find((c) => c.name === 'userinfo');
   assert.equal(userinfo.options.length, 1);
   assert.equal(userinfo.options[0].name, 'membro');

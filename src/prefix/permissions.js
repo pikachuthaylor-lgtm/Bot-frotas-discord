@@ -25,6 +25,34 @@ function botPode(canal, guild, necessarias) {
 
 const PERMS_ENVIAR_EMBED = ['ViewChannel', 'SendMessages', 'EmbedLinks'];
 
+// Versão ESTRITA para ação destrutiva (ex.: apagar mensagens): se não der
+// para confirmar a permissão do bot, recusa. Nunca apaga no escuro.
+function botPodeEstrito(canal, guild, necessarias) {
+  const perms = permissoesDoBot(canal, guild);
+  if (!perms || typeof perms.has !== 'function') {
+    return { ok: false, faltando: [...necessarias], desconhecido: true };
+  }
+  const faltando = necessarias.filter((p) => {
+    try { return !perms.has(p); } catch { return true; }
+  });
+  return { ok: faltando.length === 0, faltando };
+}
+
+// Permissão de um membro (quem chamou). Aceita discord.js
+// (member.permissions.has) e objetos simples de teste (array/Set/Map).
+function membroPode(member, permissao) {
+  if (!member) return false;
+  const perms = member.permissions;
+  if (!perms) return false;
+  try {
+    if (typeof perms.has === 'function') return Boolean(perms.has(permissao));
+  } catch { return false; }
+  if (Array.isArray(perms)) return perms.includes(permissao) || perms.includes('Administrator');
+  return false;
+}
+
+const PERMS_APAGAR = ['ViewChannel', 'ReadMessageHistory', 'ManageMessages'];
+
 // Neutraliza @everyone/@here para anúncio nunca pingar o servidor inteiro.
 function neutralizarMencoes(texto) {
   return String(texto || '')
@@ -32,4 +60,7 @@ function neutralizarMencoes(texto) {
     .replace(/@here/gi, '@\u200bhere');
 }
 
-module.exports = { botPode, permissoesDoBot, PERMS_ENVIAR_EMBED, neutralizarMencoes };
+module.exports = {
+  botPode, botPodeEstrito, membroPode, permissoesDoBot,
+  PERMS_ENVIAR_EMBED, PERMS_APAGAR, neutralizarMencoes,
+};

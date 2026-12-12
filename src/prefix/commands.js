@@ -6,6 +6,8 @@ const { parseAnuncio } = require('./parser');
 const embeds = require('./embeds');
 const { slashMeta } = require('../commands');
 const { botPode, PERMS_ENVIAR_EMBED, neutralizarMencoes } = require('./permissions');
+const apagarMod = require('../moderation/apagar');
+const apagarFlow = require('../moderation/flow');
 
 // Apaga SOMENTE a mensagem do próprio comando, e só com permissão.
 async function apagarComando(message) {
@@ -55,6 +57,22 @@ async function membroMencionado(ctx) {
     }
   }
   return { id, user: { id, username: `usuário ${id}` } };
+}
+
+// Aviso breve no canal que se apaga sozinho (erros de uso, cooldown etc.).
+async function avisoBreve(message, texto, apagarAposMs = 8000) {
+  const aviso = await message.channel.send({ content: texto, allowedMentions: { parse: [] } });
+  if (aviso && typeof aviso.delete === 'function' && apagarAposMs > 0) {
+    setTimeout(() => aviso.delete().catch(() => {}), apagarAposMs).unref?.();
+  }
+  return aviso;
+}
+
+async function alvoFun(ctx) {
+  const membro = await membroMencionado(ctx);
+  if (!membro) return null;
+  const user = membro.user || membro;
+  return { id: user.id || membro.id, nome: nomeDoMembro(membro), bot: Boolean(user.bot) };
 }
 
 const comandos = [
@@ -152,6 +170,93 @@ const comandos = [
       }
       const resultado = await ctx.central.setAcao(ctx.message.guild.id, acao);
       return ctx.message.channel.send({ embeds: [embeds.embedCentral(resultado)] });
+    },
+  },
+  {
+    nome: 'zoar', uso: '!zoar @membro categoria', categoria: 'Diversão',
+    descricao: 'Zoação leve da Central (geral, gamer, romance e mais)', apagar: true,
+    async run(ctx) {
+      const alvo = await alvoFun(ctx);
+      const categoriaBruta = ctx.parsed.args.find((a) => !a.startsWith('<@'));
+      const resultado = ctx.fun.zoar({
+        guildId: ctx.message.guild.id, userId: ctx.message.author.id, alvo, categoriaBruta,
+      });
+      if (!resultado.ok) return avisoBreve(ctx.message, resultado.mensagem, ctx.apagarAposMs);
+      return ctx.message.channel.send({
+        embeds: [resultado.embed], allowedMentions: resultado.allowedMentions,
+      });
+    },
+  },
+  {
+    nome: 'julgar', uso: '!julgar @membro', categoria: 'Diversão',
+    descricao: 'Tribunal da Central: julgamento engraçado', apagar: true,
+    async run(ctx) {
+      const alvo = await alvoFun(ctx);
+      const resultado = ctx.fun.julgar({
+        guildId: ctx.message.guild.id, userId: ctx.message.author.id, alvo,
+      });
+      if (!resultado.ok) return avisoBreve(ctx.message, resultado.mensagem, ctx.apagarAposMs);
+      return ctx.message.channel.send({
+        embeds: [resultado.embed], allowedMentions: resultado.allowedMentions,
+      });
+    },
+  },
+  ...['bomdia', 'boatarde', 'boanoite'].map((periodo) => ({
+    nome: periodo,
+    uso: `!${periodo}`,
+    categoria: 'Diversão',
+    descricao: `Saudação da Central (${periodo === 'bomdia' ? 'manhã' : periodo === 'boatarde' ? 'tarde' : 'noite'})`,
+    apagar: true,
+    async run(ctx) {
+      const resultado = ctx.fun.saudacao({
+        guildId: ctx.message.guild.id, userId: ctx.message.author.id, periodo,
+      });
+      if (!resultado.ok) return avisoBreve(ctx.message, resultado.mensagem, ctx.apagarAposMs);
+      return ctx.message.channel.send({
+        embeds: [resultado.embed], allowedMentions: resultado.allowedMentions,
+      });
+    },
+  })),
+  {
+    nome: 'apagar', uso: '!apagar @membro N | !apagar ALL N', categoria: 'Moderação',
+    descricao: 'Apagar mensagens do canal (Developer + Gerenciar Mensagens)',
+    autoridade: true, apagar: true,
+    async run(ctx) {
+      const pedidoBruto = apagarMod.parseApagar(ctx.parsed);
+      const validacao = apagarFlow.validarApagar({
+        member: ctx.message.member,
+        canal: ctx.message.channel,
+        guild: ctx.message.guild,
+        config: ctx.config,
+        pedidoBruto: pedidoBruto.ok ? pedidoBruto : pedidoBruto,
+      });
+      if (!validacao.ok) return avisoBreve(ctx.message, validacao.mensagem, ctx.apagarAposMs);
+      const { pedido } = validacao;
+
+      if (apagarMod.precisaConfirmacao(pedido)) {
+        const token = ctx.pendentesApagar.criar({
+          userId: ctx.message.author.id,
+          guildId: ctx.message.guild.id,
+          channelId: ctx.message.channel.id,
+          pedido,
+          excluirId: ctx.message.id,
+        }, ctx.agora());
+        const aviso = await ctx.message.channel.send({
+          embeds: [apagarFlow.embedConfirmacaoApagar(pedido)],
+          components: apagarFlow.botoesConfirmacaoApagar(token),
+          allowedMentions: { parse: [] },
+        });
+        // A confirmação some sozinha ao expirar, para não poluir o canal.
+        if (aviso && typeof aviso.delete === 'function') {
+          setTimeout(() => aviso.delete().catch(() => {}), apagarMod.CONFIRMACAO_MS + 1000).unref?.();
+        }
+        return aviso;
+      }
+
+      const resultado = await apagarMod.executarApagar(ctx.message.channel, pedido, {
+        excluirId: ctx.message.id, agora: ctx.agora(), logger: ctx.logger,
+      });
+      return avisoBreve(ctx.message, apagarFlow.textoResultado(resultado, pedido), ctx.apagarAposMs);
     },
   },
 ];

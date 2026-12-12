@@ -5,10 +5,18 @@ const { porNome, apagarComando } = require('./commands');
 const { isAuthority } = require('../identity');
 const { createCentralService } = require('../services/central');
 const embeds = require('./embeds');
+const { createCooldowns } = require('../fun/cooldown');
+const { createFunService } = require('../fun/service');
+const { createPendentesApagar } = require('../moderation/apagar');
 
 // DMs são ignoradas em silêncio (documentado no README): o Igris serve ao servidor.
-function createPrefixHandler({ store, config, rng = Math.random, apagarAposMs = 5000, logger = console }) {
+function createPrefixHandler({
+  store, config, rng = Math.random, apagarAposMs = 5000, logger = console,
+  cooldowns = createCooldowns(), pendentesApagar = createPendentesApagar(),
+  agora = () => Date.now(),
+}) {
   const central = createCentralService(store);
+  const fun = createFunService({ config, cooldowns, rng, agora });
 
   async function handleMessage(message) {
     if (!message || !message.author || message.author.bot) return false;
@@ -35,7 +43,10 @@ function createPrefixHandler({ store, config, rng = Math.random, apagarAposMs = 
       return true;
     }
 
-    const ctx = { message, parsed, config, store, central, rng, autoridade, apagarAposMs };
+    const ctx = {
+      message, parsed, config, store, central, rng, autoridade, apagarAposMs,
+      fun, pendentesApagar, agora, logger,
+    };
     try {
       await comando.run(ctx);
     } catch (err) {

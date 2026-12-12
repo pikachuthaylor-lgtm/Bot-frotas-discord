@@ -41,6 +41,45 @@ servidor e cargo **Developer** são autoridades ("meu senhor").
   de prefixo de membros comuns são ignorados. Slash de sombras nunca para.
 - DMs são ignoradas em silêncio: o Igris serve ao servidor.
 
+## Fase 4 — Zoação, julgamento, saudações e moderação
+
+Humor leve a moderado, com deboche de gameplay (servidor de humor/Rell Seas).
+Limites: sem slurs, sem ataque discriminatório, sem ameaça real, sem
+humilhação sobre aparência/família. A categoria `gay` é brincadeira de
+estilo/diva, nunca ofensa à orientação; romance é deboche romântico leve.
+
+- `!zoar @membro categoria` e `/zoar membro categoria` — categorias
+  `geral, humilhacao, gay, gamer, azarado, lerdo, otaku, romance, especial`,
+  32 respostas próprias por categoria, sem misturar (romance isolado por
+  teste). Cooldown de 10s por usuário, compartilhado entre prefixo e slash.
+  Pinga só o alvo, nunca `@everyone`. GIF opcional via `ZOAR_GIF_URL`
+  (https); sem a variável, nenhum GIF é usado.
+- `!julgar @membro` e `/julgar membro` — Tribunal da Central, 60 combinações
+  de acusação/pena com referências a One Piece/Rell Seas. Cooldown de 10s.
+- `!bomdia`, `!boatarde`, `!boanoite` e slash equivalentes — 64–65 variações
+  por período (o modelo da especificação está incluído no bom dia).
+  Cooldown de 15s.
+- Em manutenção/desligada, a diversão slash também respeita o status para
+  membros comuns; sombras nunca param.
+
+### Moderação: `!apagar` e `/apagar` (travas máximas)
+
+- `!apagar @membro 20`, `!apagar ALL 50` (ALL maiúsculas ou minúsculas) e
+  `/apagar quantidade [membro] [tudo]`. De 1 a 100 mensagens, só no canal atual.
+- Exige **os dois**: cargo Developer/dono **e** permissão Gerenciar
+  Mensagens de quem chama. O `/apagar` ainda só aparece para quem tem
+  Gerenciar Mensagens.
+- O bot confere a própria permissão no canal (ver canal, ler histórico,
+  gerenciar mensagens) de forma estrita: se não confirmar, **não apaga nada**.
+- **Mensagens fixadas nunca são apagadas.** Mensagens com mais de 14 dias
+  não entram no bulk delete do Discord e são ignoradas; a confirmação diz
+  quantas foram apagadas de fato.
+- `ALL` ou mais de 20 mensagens exige **confirmação em botão** (30 segundos,
+  uso único, só quem chamou confirma; permissões são revalidadas ao confirmar).
+- A mensagem do comando é apagada; a confirmação é breve e se auto-apaga
+  (no slash é ephemeral). Log no console sem conteúdo das mensagens.
+- Teste **sempre em canal de teste** antes de usar em canal de verdade.
+
 ### Message Content Intent (obrigatória para o prefixo)
 
 Comandos com `!` só funcionam com a **Message Content Intent** (e a
@@ -59,12 +98,13 @@ O Igris foi feito para entrar em servidor alheio sem dar problema:
 
 - **Nunca presume Administrador.** Permissões mínimas recomendadas no convite:
   `View Channel`, `Send Messages`, `Embed Links`, `Read Message History`,
-  `Use Slash Commands` e, só se quiser que ele apague o próprio comando de
-  anúncio/central, `Manage Messages`. Nada além disso nesta fase.
+  `Use Slash Commands` e `Manage Messages` (para apagar o próprio comando e
+  para a moderação `!apagar`/`/apagar`). Nada além disso.
 - Ações administrativas (`!anunciar`, `!central`) exigem Developer/dono **e**
   conferem a permissão do próprio bot no canal antes de agir. Sem permissão:
   erro formal para quem chamou, nenhuma ação executada, sem crash.
-- Nada é apagado além da mensagem do próprio comando, e só com permissão.
+- Nada é apagado além da mensagem do próprio comando e do que a moderação
+  autorizada pedir, sempre com permissão conferida e fixadas preservadas.
 - Anúncios neutralizam `@everyone`/`@here` e usam `allowedMentions: none`:
   nunca pingam o servidor inteiro.
 - Erros da API do Discord são tratados sem derrubar o bot, e comandos de
@@ -100,6 +140,7 @@ nem commite no GitHub** — ele vive só nas variáveis de ambiente.
 | `DATABASE_URL` | Não | PostgreSQL. Sem ela, usa arquivo JSON local em `data/local.json` (só para desenvolvimento) |
 | `RELEASE_COST_COINS` | Não | Custo em moedas para liberar a sombra (padrão `500`) |
 | `INITIAL_COINS` | Não | Saldo inicial de moedas (padrão `250`) |
+| `ZOAR_GIF_URL` | Não | GIF opcional (https) no embed da zoação; vazio = sem GIF |
 
 Veja `.env.example` (só nomes, sem valores reais).
 

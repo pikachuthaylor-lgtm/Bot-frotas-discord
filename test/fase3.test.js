@@ -102,10 +102,11 @@ test('ajuda lista só comandos implementados', () => {
   for (const esperado of ['!igris [@membro]', '!ajuda', '!userinfo [@membro]', '!anunciar [#canal] texto', '/invocar']) {
     assert.ok(usos.includes(esperado), esperado);
   }
-  for (const futuro of ['!zoar', '!julgar', '!apagar', '!bomdia']) {
+  // Fase 4 implementou zoar/julgar/apagar/saudações; frotas e XP ainda não.
+  for (const futuro of ['!frota', '!nivel', '!ranking', '!adotar']) {
     assert.ok(!usos.some((u) => u.startsWith(futuro)), futuro);
   }
-  assert.equal(porNome.size, 5);
+  assert.equal(porNome.size, 11);
 });
 
 test('central: transições, acento e bloqueio', async (t) => {
