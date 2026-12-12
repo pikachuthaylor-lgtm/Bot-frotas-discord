@@ -16,29 +16,28 @@ const { FleetJaExisteError } = require('../db');
 //    se salvar falhar, o cargo atribuído é removido (rollback).
 
 // Identidade de cada frota: símbolo e cor próprios (visual Dinastia).
-// O Discord só oferece azul/verde/vermelho/cinza para botões; nenhum botão
-// de frota fica cinza. Cada frota ocupa uma linha inteira no painel para
-// facilitar o toque no celular.
+// Botões no visual clean escolhido pelo VØID: todos cinza (Secondary),
+// dois por linha (2+2+1) — ele não gostou dos botões coloridos.
 const FROTAS = [
   {
     id: 'PURIN', nome: 'PURIN', emoji: '🍮', cor: 0xf2c14e,
-    estiloBotao: ButtonStyle.Primary, lema: 'Doçura que esconde veneno.',
+    estiloBotao: ButtonStyle.Secondary, lema: 'Doçura que esconde veneno.',
   },
   {
     id: 'BLOODLINES', nome: 'BLOODLINES', emoji: '🩸', cor: 0xa31621,
-    estiloBotao: ButtonStyle.Danger, lema: 'O sangue reconhece os seus.',
+    estiloBotao: ButtonStyle.Secondary, lema: 'O sangue reconhece os seus.',
   },
   {
     id: 'DELTA', nome: 'DELTA', emoji: '🔺', cor: 0x3fa7ff,
-    estiloBotao: ButtonStyle.Primary, lema: 'Precisão acima de tudo.',
+    estiloBotao: ButtonStyle.Secondary, lema: 'Precisão acima de tudo.',
   },
   {
     id: 'SOL', nome: 'SOL', emoji: '☀️', cor: 0xffb020,
-    estiloBotao: ButtonStyle.Success, lema: 'A luz que não se apaga.',
+    estiloBotao: ButtonStyle.Secondary, lema: 'A luz que não se apaga.',
   },
   {
     id: 'CARMESIM', nome: 'CARMESIM', emoji: '🟥', cor: 0x8b0000,
-    estiloBotao: ButtonStyle.Danger, lema: 'Vermelho como a Central.',
+    estiloBotao: ButtonStyle.Secondary, lema: 'Vermelho como a Central.',
   },
 ];
 const FROTA_POR_ID = Object.fromEntries(FROTAS.map((f) => [f.id, f]));
@@ -674,16 +673,19 @@ function embedPainelFrotas(
 }
 
 function botoesFrotas(config = null) {
-  // Um botão por linha: cinco linhas, que é o limite de linhas de
-  // componentes do Discord. Assim cada frota vira um botão largo e fácil
-  // de tocar no celular, sem a quebra torta do layout 3+2.
-  return FROTAS.map((f) => new ActionRowBuilder().addComponents(
-    new ButtonBuilder()
-      .setCustomId(`frota:escolher:${f.id}`)
-      .setLabel(f.nome)
-      .setEmoji(emojiBotaoDaFrota(f, config))
-      .setStyle(f.estiloBotao),
-  ));
+  // Visual clean escolhido pelo VØID: botões cinza elegantes, dois por
+  // linha (2+2+1), sem cores brigando com o dourado do painel.
+  const linhas = [];
+  for (let i = 0; i < FROTAS.length; i += 2) {
+    linhas.push(new ActionRowBuilder().addComponents(
+      FROTAS.slice(i, i + 2).map((f) => new ButtonBuilder()
+        .setCustomId(`frota:escolher:${f.id}`)
+        .setLabel(f.nome)
+        .setEmoji(emojiBotaoDaFrota(f, config))
+        .setStyle(ButtonStyle.Secondary)),
+    ));
+  }
+  return linhas;
 }
 
 function embedConfirmacaoFrota(frota) {

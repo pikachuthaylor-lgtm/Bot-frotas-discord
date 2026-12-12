@@ -155,3 +155,17 @@ Bot Discord Igris, Cavaleiro das Sombras de Solo Leveling. Node.js, discord.js, 
   reiniciar, republicar o painel fixo com /painel-frotas.
 - Confirmação continua verde/vermelho como estava; Central sem mudança
   de layout. Nenhuma regra, permissão ou banco foi alterado.
+
+## Atualização 2026-12-12 — botões de frota clean (substitui a anterior)
+- VØID viu os botões coloridos um por linha ao vivo, não gostou ("quero
+  um negócio mais clean") e escolheu o "Clean 2": botões todos cinza
+  elegantes (Secondary), dois por linha (2+2+1 — PURIN/BLOODLINES,
+  DELTA/SOL, CARMESIM), sem cores brigando com o dourado do painel.
+  Isso substitui a atualização "botões de frota grandes e coloridos"
+  acima no painel fixo e no /frotas.
+- CustomIds inalterados (frota:escolher:<FROTA>); emojis personalizados
+  via FLEET_EMOJI_* continuam funcionando no botão e no campo do painel;
+  confirmação continua verde/vermelho; Central sem mudança. Nenhuma
+  regra, permissão ou banco foi alterado: só o visual dos botões.
+- Para o painel já publicado pegar o visual novo, republicar com
+  /painel-frotas no canal de frotas (o antigo pode ser apagado à mão).

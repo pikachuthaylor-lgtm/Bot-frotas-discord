@@ -1,7 +1,7 @@
 'use strict';
 
-// Botões de frota pedidos pelo VØID: coloridos por frota, um por linha
-// (grande no celular) e com suporte a emojis personalizados do servidor.
+// Botões de frota no visual clean escolhido pelo VØID: todos cinza
+// (Secondary), dois por linha (2+2+1), com emojis personalizados do servidor.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { ButtonStyle } = require('discord.js');
@@ -20,29 +20,24 @@ function botoesJson(componentes) {
   return linhasJson(componentes).flat();
 }
 
-test('botões de frota: cinco linhas, um botão grande por linha, nenhum cinza', () => {
+test('botões de frota: visual clean, três linhas 2+2+1, todos cinza', () => {
   const linhas = linhasJson(frotas.botoesFrotas(loadConfig({})));
 
-  assert.equal(linhas.length, 5);
-  assert.ok(linhas.every((linha) => linha.length === 1));
-  assert.deepEqual(linhas.map(([botao]) => botao.label), [
-    'PURIN', 'BLOODLINES', 'DELTA', 'SOL', 'CARMESIM',
+  assert.equal(linhas.length, 3);
+  assert.deepEqual(linhas.map((linha) => linha.length), [2, 2, 1]);
+  assert.deepEqual(linhas.map((linha) => linha.map((botao) => botao.label)), [
+    ['PURIN', 'BLOODLINES'],
+    ['DELTA', 'SOL'],
+    ['CARMESIM'],
   ]);
-  assert.deepEqual(linhas.map(([botao]) => botao.custom_id), [
+  assert.deepEqual(linhas.flat().map((botao) => botao.custom_id), [
     'frota:escolher:PURIN',
     'frota:escolher:BLOODLINES',
     'frota:escolher:DELTA',
     'frota:escolher:SOL',
     'frota:escolher:CARMESIM',
   ]);
-  assert.deepEqual(linhas.map(([botao]) => botao.style), [
-    ButtonStyle.Primary, // PURIN azul
-    ButtonStyle.Danger, // BLOODLINES vermelho
-    ButtonStyle.Primary, // DELTA azul
-    ButtonStyle.Success, // SOL verde
-    ButtonStyle.Danger, // CARMESIM vermelho
-  ]);
-  assert.ok(linhas.flat().every((botao) => botao.style !== ButtonStyle.Secondary));
+  assert.ok(linhas.flat().every((botao) => botao.style === ButtonStyle.Secondary));
 });
 
 test('emojis personalizados: ID puro, código estático e código animado', () => {
@@ -103,7 +98,7 @@ test('emoji personalizado inválido cai para unicode sem quebrar', () => {
   assert.equal(frotas.parseEmojiPersonalizado(123456789012345678), null);
 });
 
-test('/frotas usa cores, layout e emoji personalizado do config', async () => {
+test('/frotas usa layout clean 2+2+1 e emoji personalizado do config', async () => {
   const config = loadConfig({
     DINASTIA_CARMESIM_ROLE_ID: '',
     FLEET_EMOJI_CARMESIM: '<:carmesim_custom:456789012345678901>',
@@ -123,10 +118,10 @@ test('/frotas usa cores, layout e emoji personalizado do config', async () => {
   });
 
   const linhas = linhasJson(payload.components);
-  assert.equal(linhas.length, 5);
-  assert.ok(linhas.every((linha) => linha.length === 1));
-  assert.equal(linhas[4][0].style, ButtonStyle.Danger);
-  assert.deepEqual(linhas[4][0].emoji, {
+  assert.equal(linhas.length, 3);
+  assert.deepEqual(linhas.map((linha) => linha.length), [2, 2, 1]);
+  assert.ok(linhas.flat().every((botao) => botao.style === ButtonStyle.Secondary));
+  assert.deepEqual(linhas[2][0].emoji, {
     id: '456789012345678901', name: 'carmesim_custom', animated: false,
   });
   const campos = payload.embeds[0].toJSON().fields;
@@ -134,7 +129,7 @@ test('/frotas usa cores, layout e emoji personalizado do config', async () => {
   assert.match(campos.at(-1).value, /<:carmesim_custom:456789012345678901> \*\*CARMESIM\*\*/);
 });
 
-test('painel fixo publicado e atualizado mantém layout, cores e emojis', async () => {
+test('painel fixo publicado e atualizado mantém layout clean e emojis', async () => {
   const config = loadConfig({
     FLEET_EMOJI_BLOODLINES: '567890123456789012',
   });
@@ -186,10 +181,10 @@ test('painel fixo publicado e atualizado mantém layout, cores e emojis', async 
 
   for (const payload of [publicado, edicoes[0]]) {
     const linhas = linhasJson(payload.components);
-    assert.equal(linhas.length, 5);
-    assert.ok(linhas.every((linha) => linha.length === 1));
-    assert.equal(linhas[1][0].style, ButtonStyle.Danger);
-    assert.deepEqual(linhas[1][0].emoji, {
+    assert.equal(linhas.length, 3);
+    assert.deepEqual(linhas.map((linha) => linha.length), [2, 2, 1]);
+    assert.ok(linhas.flat().every((botao) => botao.style === ButtonStyle.Secondary));
+    assert.deepEqual(linhas[0][1].emoji, {
       id: '567890123456789012', name: 'bloodlines', animated: false,
     });
     assert.equal(

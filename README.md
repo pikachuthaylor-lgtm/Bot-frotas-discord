@@ -99,11 +99,10 @@ escolha **permanente**.
 - `/frotas` — consulta individual (ephemeral) com o mesmo painel do painel
   fixo. Também há o botão **🏴 Frotas** na Central (`/igris`). Quem já tem
   frota vê a sua no painel e não consegue trocar.
-- **Botões das frotas:** um botão grande por linha (5 linhas, limite do
-  Discord), fácil de tocar no celular e sem quebra torta. Como o Discord só
-  oferece azul, verde, vermelho e cinza, as cores são: **PURIN azul**,
-  **BLOODLINES vermelho**, **DELTA azul**, **SOL verde** e
-  **CARMESIM vermelho** — nenhum botão cinza.
+- **Botões das frotas (visual clean):** todos cinza (Secondary), dois por
+  linha (**2+2+1** — PURIN/BLOODLINES, DELTA/SOL, CARMESIM), sem cores
+  brigando com o dourado do painel. O VØID testou botões coloridos um por
+  linha, não gostou e escolheu esse visual clean equilibrado.
 - **Emojis personalizados das frotas (opcional):** defina
   `FLEET_EMOJI_PURIN`, `FLEET_EMOJI_BLOODLINES`, `FLEET_EMOJI_DELTA`,
   `FLEET_EMOJI_SOL` e/ou `FLEET_EMOJI_CARMESIM` com o ID numérico puro do
