@@ -121,7 +121,7 @@ function createHandlers({ store, config, rng = Math.random, suspenseMs = 1800 })
     const especie = speciesById(pet.species_id);
     const custo = config.releaseCostCoins;
     const embed = new EmbedBuilder()
-      .setColor(0xff3b6b)
+      .setColor(0x8b0000)
       .setTitle('🌫️ Liberar sua sombra?')
       .setDescription(
         `**${especie.nome}** voltará para as sombras para sempre, com todo o nível e XP.\n`

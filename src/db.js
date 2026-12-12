@@ -18,17 +18,18 @@ class PetJaExisteError extends Error {
 class JsonStore {
   constructor(file = path.join(__dirname, '..', 'data', 'local.json')) {
     this.file = file;
-    this.data = { users: {}, pets: {} };
+    this.data = { users: {}, pets: {}, settings: {} };
   }
 
   async init() {
     try {
       this.data = JSON.parse(fs.readFileSync(this.file, 'utf8'));
     } catch {
-      this.data = { users: {}, pets: {} };
+      this.data = { users: {}, pets: {}, settings: {} };
     }
     this.data.users ||= {};
     this.data.pets ||= {};
+    this.data.settings ||= {};
   }
 
   persist() {
@@ -84,6 +85,20 @@ class JsonStore {
     return existia;
   }
 
+  async getSetting(chave) {
+    const valor = this.data.settings[chave];
+    return valor === undefined ? null : valor;
+  }
+
+  async setSetting(chave, valor) {
+    this.data.settings[chave] = valor;
+    this.persist();
+    return valor;
+  }
+
+  // Fase 5 (frotas) vai consultar a frota real aqui. Por enquanto: sem frota.
+  async getFleet() { return null; }
+
   async topPets(guildId, limite = 10) {
     return Object.values(this.data.pets)
       .filter((p) => p.guild_id === guildId)
@@ -124,6 +139,10 @@ class PgStore {
         created_at BIGINT NOT NULL,
         last_decay_at BIGINT NOT NULL,
         PRIMARY KEY (guild_id, user_id)
+      );
+      CREATE TABLE IF NOT EXISTS igris_settings (
+        chave TEXT PRIMARY KEY,
+        valor TEXT NOT NULL
       );
     `);
   }
@@ -198,6 +217,25 @@ class PgStore {
     );
     return res.rowCount > 0;
   }
+
+  async getSetting(chave) {
+    const { rows } = await this.pool.query(
+      'SELECT valor FROM igris_settings WHERE chave=$1', [chave],
+    );
+    return rows[0] ? rows[0].valor : null;
+  }
+
+  async setSetting(chave, valor) {
+    await this.pool.query(
+      `INSERT INTO igris_settings (chave, valor) VALUES ($1,$2)
+       ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor`,
+      [chave, String(valor)],
+    );
+    return valor;
+  }
+
+  // Fase 5 (frotas) vai consultar a frota real aqui. Por enquanto: sem frota.
+  async getFleet() { return null; }
 
   async topPets(guildId, limite = 10) {
     const { rows } = await this.pool.query(

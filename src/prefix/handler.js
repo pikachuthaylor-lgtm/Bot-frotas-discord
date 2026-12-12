@@ -1,0 +1,52 @@
+'use strict';
+
+const { parseMessage } = require('./parser');
+const { porNome, apagarComando } = require('./commands');
+const { isAuthority } = require('../identity');
+const { createCentralService } = require('../services/central');
+const embeds = require('./embeds');
+
+// DMs são ignoradas em silêncio (documentado no README): o Igris serve ao servidor.
+function createPrefixHandler({ store, config, rng = Math.random, apagarAposMs = 5000 }) {
+  const central = createCentralService(store);
+
+  async function handleMessage(message) {
+    if (!message || !message.author || message.author.bot) return false;
+    if (!message.guild) return false; // DM: silêncio
+    const parsed = parseMessage(message.content, config.prefixo);
+    if (!parsed) return false;
+    const comando = porNome.get(parsed.comando);
+    if (!comando) return false;
+
+    const autoridade = isAuthority(message.member, config);
+    const status = await central.getStatus(message.guild.id);
+    const acesso = central.podeUsar(status, comando.nome, autoridade);
+    if (!acesso.permitido) {
+      if (acesso.aviso) await message.channel.send(acesso.aviso);
+      return true;
+    }
+
+    if (comando.autoridade && !autoridade) {
+      await message.channel.send({ embeds: [embeds.embedRecusa()] });
+      return true;
+    }
+
+    const ctx = { message, parsed, config, store, central, rng, autoridade, apagarAposMs };
+    try {
+      await comando.run(ctx);
+    } catch (err) {
+      // Erro da API do Discord nunca derruba o bot.
+      console.error(`Erro no comando ${comando.nome}:`, err && err.message);
+      try {
+        await message.channel.send('⚔️ A Central encontrou uma falha ao executar a ordem. Nenhuma ação destrutiva foi tomada; tente novamente.');
+      } catch { /* sem permissão até para avisar: silêncio */ }
+    } finally {
+      if (comando.apagar) await apagarComando(message);
+    }
+    return true;
+  }
+
+  return { handleMessage, central };
+}
+
+module.exports = { createPrefixHandler };

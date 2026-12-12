@@ -1,10 +1,12 @@
 'use strict';
 
-const { Client, GatewayIntentBits, REST, Routes, Events } = require('discord.js');
+const { Client, REST, Routes, Events } = require('discord.js');
 const { loadConfig } = require('./config');
 const { createStore } = require('./db');
 const { commands } = require('./commands');
 const { createHandlers } = require('./handlers');
+const { createPrefixHandler } = require('./prefix/handler');
+const { loginComFallback } = require('./intents');
 
 async function main() {
   const config = loadConfig();
@@ -19,40 +21,57 @@ async function main() {
     ? '🗄️ Banco: PostgreSQL (DATABASE_URL)'
     : '🗄️ Banco: arquivo JSON local (defina DATABASE_URL para usar PostgreSQL)');
 
-  const client = new Client({ intents: [GatewayIntentBits.Guilds] });
   const handlers = createHandlers({ store, config });
+  const prefixo = createPrefixHandler({ store, config });
 
-  client.once(Events.ClientReady, async (c) => {
-    console.log(`🖤 Igris online como ${c.user.tag}`);
-    try {
-      const rest = new REST({ version: '10' }).setToken(config.token);
-      const clientId = config.clientId || c.user.id;
-      const rota = config.guildId
-        ? Routes.applicationGuildCommands(clientId, config.guildId)
-        : Routes.applicationCommands(clientId);
-      await rest.put(rota, { body: commands });
-      console.log(config.guildId
-        ? `✅ Slash commands registrados no servidor ${config.guildId}`
-        : '✅ Slash commands registrados globalmente (pode levar até 1h para aparecer)');
-    } catch (err) {
-      console.error('❌ Erro ao registrar slash commands:', err.message);
-    }
-  });
+  function criarClient(intents) {
+    const client = new Client({ intents });
 
-  client.on(Events.InteractionCreate, async (interaction) => {
-    try {
-      await handlers.handleInteraction(interaction);
-    } catch (err) {
-      console.error('Erro numa interação:', err);
-      const payload = { content: 'Algo deu errado nas sombras. Tente de novo.', ephemeral: true };
+    client.once(Events.ClientReady, async (c) => {
+      console.log(`🖤 Igris online como ${c.user.tag}`);
       try {
-        if (interaction.deferred || interaction.replied) await interaction.followUp(payload);
-        else if (interaction.isRepliable()) await interaction.reply(payload);
-      } catch { /* interação já expirou */ }
-    }
-  });
+        const rest = new REST({ version: '10' }).setToken(config.token);
+        const clientId = config.clientId || c.user.id;
+        const rota = config.guildId
+          ? Routes.applicationGuildCommands(clientId, config.guildId)
+          : Routes.applicationCommands(clientId);
+        await rest.put(rota, { body: commands });
+        console.log(config.guildId
+          ? `✅ Slash commands registrados no servidor ${config.guildId}`
+          : '✅ Slash commands registrados globalmente (pode levar até 1h para aparecer)');
+      } catch (err) {
+        console.error('❌ Erro ao registrar slash commands:', err.message);
+      }
+    });
 
-  await client.login(config.token);
+    client.on(Events.InteractionCreate, async (interaction) => {
+      try {
+        await handlers.handleInteraction(interaction);
+      } catch (err) {
+        console.error('Erro numa interação:', err);
+        const payload = { content: 'Algo deu errado nas sombras. Tente de novo.', ephemeral: true };
+        try {
+          if (interaction.deferred || interaction.replied) await interaction.followUp(payload);
+          else if (interaction.isRepliable()) await interaction.reply(payload);
+        } catch { /* interação já expirou */ }
+      }
+    });
+
+    client.on(Events.MessageCreate, async (message) => {
+      try {
+        await prefixo.handleMessage(message);
+      } catch (err) {
+        console.error('Erro num comando de prefixo:', err);
+      }
+    });
+
+    return client;
+  }
+
+  const { fallback } = await loginComFallback(criarClient, config.token);
+  if (fallback) {
+    console.log('ℹ️ Modo reduzido: slash commands ativos; prefixo aguardando a Message Content Intent.');
+  }
 }
 
 if (require.main === module) {

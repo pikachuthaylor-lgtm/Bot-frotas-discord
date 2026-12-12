@@ -1,0 +1,59 @@
+# Projeto Igris — especificação do VØID (2026-12-12)
+
+Bot Discord Igris, Cavaleiro das Sombras de Solo Leveling. Node.js, discord.js, GitHub pikachuthaylor-lgtm/Bot-frotas-discord, Railway do VØID, PostgreSQL. Não simplificar nem remover funcionalidades sem autorização do VØID. Trabalhar por fases testadas.
+
+## Identidade
+- Prefixo original: `!`
+- Personalidade: leal, formal, respeitoso, inteligente, estratégico. Trata proprietário como "meu senhor" e membros com cargo Developer como autoridades; lealdade a todos os desenvolvedores.
+- Frase: "Às suas ordens, meu senhor. Sua vontade é minha prioridade."
+- Visual: vermelho-carmesim #8B0000, preto/tons escuros, Solo Leveling, embeds elaborados, imagens/GIFs funcionais, estilo Central de Comando.
+
+## Configuração
+- Servidor ID: 1495972559378976828
+- Cargo Developer ID: 1542329592079974542
+- Canal de logs das frotas: 1573845871806779563
+- Prefixo: !
+
+## Comandos gerais
+- !igris apresentação; !igris @membro análise humorística; !ajuda painel completo atualizado; !userinfo @membro (nome, ID, entrada no servidor, frota); !anunciar anúncios administrativos.
+
+## Zoação
+- !zoar @membro categoria; categorias: geral, humilhacao, gay, gamer, azarado, lerdo, otaku, romance, especial.
+- 30–50 respostas próprias aleatórias por categoria, embeds, GIFs/imagens, apagar comando quando possível, nunca misturar categorias. Romance caía em Deboche antes: testar cada categoria. Humor engraçado, sem ataques discriminatórios.
+
+## Julgamento
+- !julgar @membro: julgamentos aleatórios sem piedade, referências a One Piece e Rell Seas, embeds engraçados.
+
+## Moderação
+- !apagar @membro 20; !apagar ALL 50. 1–100 mensagens, exige Developer e permissão adequada, ALL maiúsculas/minúsculas, respeitar API (bulk delete só <14 dias), apagar comando quando possível, confirmar operação.
+
+## Saudações
+- !bomdia, !boatarde, !boanoite; 50–100 variações cada, embeds/imagens/GIFs. Modelo bom dia: "BOM DIA, CENTRAL! A CENTRAL DE IGRIS ESTÁ ONLINE. Sistema: ONLINE / Igris: ATIVO / Sanidade: QUESTIONÁVEL". Não depender de GIFs quebrados nem só imagens do Obito.
+
+## Frotas
+- PURIN, BLOODLINES, DELTA, SOL, CARMESIM. Uma frota por membro, escolha permanente (regra original). Painel de botões 3 na primeira linha e 2 na segunda. Registrar escolhas no canal 1573845871806779563. Preservar dados, impedir alteração não autorizada.
+
+## XP e ranking
+- XP por atividade, níveis, ranking, consulta de nível, banco persistente. Não zerar sem autorização.
+
+## Sombras
+- Companheiros de estimação, uma por usuário. Comandos confirmados: !adotar, !sombra, !alimentar, !agua, !carinho, !dormir, !treinar, !descansar. !banho e !brincar NÃO confirmados.
+- Campos: nome, classe, nível, experiência, fome, sede, energia, felicidade, estado atual, histórico de treinamento.
+- Alimentar reduz fome; água reduz sede; carinho aumenta felicidade; dormir/descansar recuperam energia; treinar aumenta atributos e XP.
+- Embeds estilo interface de anime, barras, imagens. Treinamento atualiza a mesma mensagem 1/3 → 2/3 → 3/3, sem duplicar.
+- Já implementado antes desta spec: invocação aleatória com raridade (decisão do VØID), /invocar, /minha-sombra, cuidados por botões, moedas, ranking de sombras, PostgreSQL. Integrar, não descartar.
+- PvP de sombras estilo Pokémon: pedido pelo VØID em 2026-12-12, fase posterior.
+
+## Central de Comando
+- Mensagens administrativas: central ligada, manutenção, desligada, reativada. Personalidade militar/formal.
+
+## Organização e regras
+- Módulos: commands/general, commands/moderation, commands/fun, commands/fleets, commands/shadows, events, database, services, utils, config. README de instalação/deploy.
+- Sem comandos falsos, sem pseudocódigo, sem perder dados em reinício, permissões em comandos administrativos, embeds elaborados, !ajuda atualizado, testar antes de concluir. Tokens só em variáveis de ambiente.
+
+## Fases
+1 Estrutura/conexão (feita), 2 GitHub/Railway/banco (feita), 3 permissões e gerais, 4 zoação/julgamento/saudações, 5 frotas, 6 XP/ranking, 7 sombras (base feita, expandir), 8 testes/correções.
+
+## Atualizações 2026-12-12
+- Os cargos das cinco frotas já existem no servidor do chefe: o Igris deve localizar os cargos existentes pelo nome (ou IDs configuráveis) e atribuir, nunca criar cargos duplicados.
+- O Igris vai para o servidor do chefe do VØID: cuidado extra, permissões mínimas (sem Administrador lá), testar antes no servidor próprio, nada destrutivo sem confirmação e permissão conferida.

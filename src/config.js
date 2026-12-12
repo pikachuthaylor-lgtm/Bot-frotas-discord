@@ -1,5 +1,17 @@
 'use strict';
 
+// Configuração central do Igris. IDs do servidor/cargos/canais não são segredos
+// e têm padrão da especificação do VØID; todos podem ser trocados por env.
+const PADROES = {
+  nome: 'Igris',
+  prefixo: '!',
+  guildId: '1495972559378976828',
+  developerRoleId: '1542329592079974542',
+  fleetLogChannelId: '1573845871806779563',
+  cor: 0x8b0000, // vermelho-carmesim
+  corPreto: 0x0a0a0a,
+};
+
 function intEnv(env, nome, padrao) {
   const valor = parseInt(env[nome], 10);
   return Number.isFinite(valor) && valor >= 0 ? valor : padrao;
@@ -7,9 +19,15 @@ function intEnv(env, nome, padrao) {
 
 function loadConfig(env = process.env) {
   return {
+    nome: env.BOT_NAME || PADROES.nome,
+    prefixo: env.PREFIX || PADROES.prefixo,
+    cor: PADROES.cor,
+    corPreto: PADROES.corPreto,
     token: env.DISCORD_TOKEN || null,
     clientId: env.CLIENT_ID || null,
-    guildId: env.GUILD_ID || null,
+    guildId: env.GUILD_ID || PADROES.guildId,
+    developerRoleId: env.DEVELOPER_ROLE_ID || PADROES.developerRoleId,
+    fleetLogChannelId: env.FLEET_LOG_CHANNEL_ID || PADROES.fleetLogChannelId,
     databaseUrl: env.DATABASE_URL || null,
     // Decisão do VØID ainda pendente: custo para liberar a sombra e invocar outra.
     releaseCostCoins: intEnv(env, 'RELEASE_COST_COINS', 500),
@@ -17,4 +35,4 @@ function loadConfig(env = process.env) {
   };
 }
 
-module.exports = { loadConfig };
+module.exports = { loadConfig, PADROES };

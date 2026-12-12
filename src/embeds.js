@@ -4,12 +4,12 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('
 const { speciesById, rarityById } = require('./data/species');
 const { calcStats, xpProgress, rankForLevel, barra, CARE_ACTIONS } = require('./logic');
 
-const COR_PADRAO = 0x2a1454; // roxo escuro
+const COR_PADRAO = 0x8b0000; // vermelho-carmesim da Central
 
 function embedPainel() {
   return new EmbedBuilder()
     .setColor(COR_PADRAO)
-    .setTitle('🖤 Igris — Sombras')
+    .setTitle('⚔️ Igris — Sombras da Central')
     .setDescription('Cada pessoa pode ter **uma** sombra. Invoque, cuide dela todos os dias e prepare-se para o PvP.');
 }
 
@@ -23,7 +23,7 @@ function botoesPainel() {
 
 function embedSuspense() {
   return new EmbedBuilder()
-    .setColor(0x12081f)
+    .setColor(0x0a0a0a)
     .setTitle('🌑 Erga-se...')
     .setDescription('As sombras se movem ao seu redor...');
 }
