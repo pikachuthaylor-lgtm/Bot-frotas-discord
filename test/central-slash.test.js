@@ -95,6 +95,7 @@ test('slash registrados: todos os comandos com / (igris, ajuda, anunciar, centra
   const nomes = commands.map((c) => c.name);
   assert.deepEqual(nomes, [
     'igris', 'ajuda', 'userinfo', 'anunciar', 'central',
+    'frotas', 'painel-frotas', 'frota-resetar',
     'invocar', 'minha-sombra', 'ranking-sombras',
     'zoar', 'julgar', 'bomdia', 'boatarde', 'boanoite', 'apagar',
   ]);

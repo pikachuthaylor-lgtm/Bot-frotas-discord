@@ -37,13 +37,16 @@ function botoesPainel() {
     new ButtonBuilder().setCustomId('central:perfil').setLabel('Meu perfil').setEmoji('👤').setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId('central:ranking').setLabel('Ranking').setEmoji('🏆').setStyle(ButtonStyle.Secondary),
   );
+  const frotas = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId('central:frotas').setLabel('Frotas').setEmoji('🏴').setStyle(ButtonStyle.Secondary),
+  );
   const controle = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId('central:status:ligada').setLabel('Ligada').setEmoji('🟢').setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId('central:status:manutencao').setLabel('Manutenção').setEmoji('🟡').setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId('central:status:desligada').setLabel('Desligada').setEmoji('🔴').setStyle(ButtonStyle.Danger),
     new ButtonBuilder().setCustomId('central:status:reativada').setLabel('Reativada').setEmoji('♻️').setStyle(ButtonStyle.Primary),
   );
-  return [principal, controle];
+  return [principal, frotas, controle];
 }
 
 function embedSuspense() {

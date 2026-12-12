@@ -37,6 +37,15 @@ function loadConfig(env = process.env) {
     guildId: env.GUILD_ID || PADROES.guildId,
     developerRoleId: env.DEVELOPER_ROLE_ID || PADROES.developerRoleId,
     fleetLogChannelId: env.FLEET_LOG_CHANNEL_ID || PADROES.fleetLogChannelId,
+    // Cargos das frotas JÁ EXISTEM no servidor: o Igris nunca cria cargo.
+    // Sem ID configurado, procura pelo nome exato (case-insensitive).
+    fleetRoleIds: {
+      PURIN: env.FLEET_ROLE_PURIN || null,
+      BLOODLINES: env.FLEET_ROLE_BLOODLINES || null,
+      DELTA: env.FLEET_ROLE_DELTA || null,
+      SOL: env.FLEET_ROLE_SOL || null,
+      CARMESIM: env.FLEET_ROLE_CARMESIM || null,
+    },
     databaseUrl: env.DATABASE_URL || null,
     // GIF opcional da zoação: só https, nunca depender de GIF quebrado.
     zoarGifUrl: /^https:\/\//.test(env.ZOAR_GIF_URL || '') ? env.ZOAR_GIF_URL : null,

@@ -14,6 +14,7 @@ os atributos e golpes já estão estruturados para isso.
   para todos e operável só por dono/Developer
 - `/ajuda` — painel com todas as ordens implementadas (só slash)
 - `/userinfo [membro]` — informações do membro e sua frota
+- `/frotas` — painel das cinco frotas com contagens (escolha permanente)
 - `/invocar` — invocação com suspense ("Erga-se...") e raridade:
   Comum 55% · Incomum 25% · Raro 12% · Épico 5,5% · Lendário 2% · Mítico 0,5%
 - `/minha-sombra` — cartão da sombra (nível, rank E–S, HP/ATK/DEF/SPD, fome/energia/felicidade)
@@ -38,7 +39,7 @@ executam nada. O código legado continua no projeto e só reativa com
 - `/ajuda` — painel gerado do registro real de slash commands;
   nunca lista comando não implementado nem comando com `!`
 - `/userinfo [membro]` — nome, ID, entrada no servidor, conta criada,
-  cargos e frota (frotas chegam na Fase 5; até lá, "Sem frota")
+  cargos e frota real (Fase 5); sem escolha, "Sem frota"
 - `/anunciar texto [canal]` — comunicado da Central (só Developer/dono),
   confirmação ephemeral, `@everyone`/`@here` neutralizados
 - `/central status` — Ligada/Manutenção/Desligada/Reativada (só
@@ -85,6 +86,54 @@ estilo/diva, nunca ofensa à orientação; romance é deboche romântico leve.
 - A confirmação é ephemeral. Log no console sem conteúdo das mensagens.
 - Teste **sempre em canal de teste** antes de usar em canal de verdade.
 
+## Fase 5 — Frotas (escolha permanente)
+
+Cinco frotas: **PURIN, BLOODLINES, DELTA, SOL e CARMESIM**. Uma por membro,
+escolha **permanente**.
+
+- `/frotas` — painel carmesim com a contagem de membros de cada frota e
+  botões 3 na primeira linha (PURIN, BLOODLINES, DELTA) e 2 na segunda
+  (SOL, CARMESIM). Também há o botão **🏴 Frotas** na Central (`/igris`).
+  Quem já tem frota vê a sua no painel e não consegue trocar.
+- Escolher exige **confirmação em dois cliques** ("escolha permanente, tem
+  certeza?"), só de quem clicou, com validade de 60 segundos.
+- **Os cargos das frotas já existem no servidor — o Igris nunca cria cargo.**
+  Ele localiza o cargo pelo nome exato (sem diferenciar maiúsculas) ou pelo
+  ID configurado em `FLEET_ROLE_PURIN`, `FLEET_ROLE_BLOODLINES`,
+  `FLEET_ROLE_DELTA`, `FLEET_ROLE_SOL`, `FLEET_ROLE_CARMESIM`.
+- Antes de qualquer mudança, ele confere: membro ainda sem frota no banco,
+  nenhum cargo de frota já no membro, cargo localizado, bot com
+  **Gerenciar Cargos (Manage Roles)** e **cargo do Igris acima dos cargos de
+  frota** na hierarquia. Qualquer checagem falhando = nada é salvo, nenhum
+  cargo é mexido, e o membro recebe o motivo em mensagem só para ele.
+- Ordem segura: checagens → atribuir cargo → salvar no banco → log. Se
+  salvar falhar, o cargo atribuído é removido (rollback).
+- Cada escolha é registrada no canal `FLEET_LOG_CHANNEL_ID` (embed com
+  membro, frota e data, sem pingar ninguém). Se o canal estiver
+  inacessível, a escolha continua válida e o aviso vai para os logs do bot.
+- `/painel-frotas` — só dono/Developer: publica o painel fixo no canal
+  atual (confere a permissão do bot antes; fixe a mensagem depois).
+- `/frota-resetar membro` — só dono/Developer, com confirmação em botão:
+  remove o(s) cargo(s) de frota e apaga o registro, liberando nova escolha.
+  Se não puder remover o cargo (permissão/hierarquia), o registro **não** é
+  apagado, para nunca deixar o membro inconsistente. Reset também é logado.
+- `/userinfo` e **Meu perfil** mostram a frota real do membro.
+
+### Permissões que as frotas exigem no servidor
+
+Além das permissões mínimas, para as frotas funcionarem o Igris precisa de:
+
+1. **Gerenciar Cargos (Manage Roles)** no convite/cargo do bot.
+2. **O cargo do Igris acima dos cinco cargos de frota** na lista de cargos
+   do servidor (Configurações do servidor → Cargos). Abaixo deles, o
+   Discord recusa atribuir/remover e o bot avisa sem salvar nada.
+3. Acesso de leitura/escrita ao canal de logs das frotas
+   (`FLEET_LOG_CHANNEL_ID`): ver canal, enviar mensagens e embeds.
+4. Os cinco cargos existindo com os nomes exatos PURIN, BLOODLINES, DELTA,
+   SOL e CARMESIM — ou os IDs deles nas variáveis `FLEET_ROLE_*`.
+
+Sem Administrador: Gerenciar Cargos + hierarquia correta bastam.
+
 ### Intents (sem ler mensagens)
 
 Como tudo é slash, o Igris **não pede Message Content Intent nem
@@ -103,7 +152,8 @@ O Igris foi feito para entrar em servidor alheio sem dar problema:
 
 - **Nunca presume Administrador.** Permissões mínimas recomendadas no convite:
   `View Channel`, `Send Messages`, `Embed Links`, `Read Message History`,
-  `Use Slash Commands` e `Manage Messages` (para a moderação `/apagar`).
+  `Use Slash Commands`, `Manage Messages` (moderação `/apagar`) e
+  `Manage Roles` (frotas, com o cargo do bot acima dos cargos de frota).
   Nada além disso.
 - Ações administrativas (`/anunciar`, `/central`) exigem Developer/dono **e**
   conferem a permissão do próprio bot no canal antes de agir. Sem permissão:
@@ -140,7 +190,8 @@ nem commite no GitHub** — ele vive só nas variáveis de ambiente.
 | `CLIENT_ID` | Não | ID do aplicativo (se vazio, usa o ID do próprio bot) |
 | `GUILD_ID` | Não | Servidor principal (padrão da especificação). Slash commands registram nele e aparecem na hora |
 | `DEVELOPER_ROLE_ID` | Não | Cargo Developer = autoridade (padrão da especificação) |
-| `FLEET_LOG_CHANNEL_ID` | Não | Canal de logs das frotas, usado na Fase 5 (padrão da especificação) |
+| `FLEET_LOG_CHANNEL_ID` | Não | Canal de logs das frotas (padrão da especificação) |
+| `FLEET_ROLE_PURIN` etc. | Não | IDs dos cargos de frota já existentes (`FLEET_ROLE_BLOODLINES`, `FLEET_ROLE_DELTA`, `FLEET_ROLE_SOL`, `FLEET_ROLE_CARMESIM`). Vazio = procurar pelo nome exato |
 | `PREFIX_ENABLED` | Não | Prefixo legado `!` (padrão `false`: tudo slash). `true` reativa e exige Message Content Intent |
 | `PREFIX` | Não | Prefixo legado, só se `PREFIX_ENABLED=true` (padrão `!`) |
 | `DATABASE_URL` | Não | PostgreSQL. Sem ela, usa arquivo JSON local em `data/local.json` (só para desenvolvimento) |
@@ -171,5 +222,6 @@ src/
   db.js             PostgreSQL (DATABASE_URL) ou JSON local
   config.js         variáveis de ambiente
   data/species.js   raridades, espécies, atributos e golpes
+  fleets/service.js frotas: painel, escolha permanente, reset e logs
 test/               testes com node:test
 ```

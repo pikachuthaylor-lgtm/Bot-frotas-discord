@@ -10,26 +10,43 @@ class PetJaExisteError extends Error {
   }
 }
 
+class FleetJaExisteError extends Error {
+  constructor() {
+    super('Este membro já escolheu uma frota neste servidor. A escolha é permanente.');
+    this.code = 'FLEET_JA_EXISTE';
+  }
+}
+
+const FLEET_IDS = ['PURIN', 'BLOODLINES', 'DELTA', 'SOL', 'CARMESIM'];
+
+function contagensVazias() {
+  return Object.fromEntries(FLEET_IDS.map((f) => [f, 0]));
+}
+
 // Interface comum:
 //   init(), getUser(guildId,userId,initialCoins), saveUser(user),
 //   getPet(guildId,userId), createPet(pet) [lança PetJaExisteError],
-//   savePet(pet), deletePet(guildId,userId), topPets(guildId,limite)
+//   savePet(pet), deletePet(guildId,userId), topPets(guildId,limite),
+//   getFleet(guildId,userId), setFleet(guildId,userId,fleet,chosenAt)
+//     [lança FleetJaExisteError, nunca sobrescreve],
+//   deleteFleet(guildId,userId), countFleets(guildId)
 
 class JsonStore {
   constructor(file = path.join(__dirname, '..', 'data', 'local.json')) {
     this.file = file;
-    this.data = { users: {}, pets: {}, settings: {} };
+    this.data = { users: {}, pets: {}, settings: {}, fleets: {} };
   }
 
   async init() {
     try {
       this.data = JSON.parse(fs.readFileSync(this.file, 'utf8'));
     } catch {
-      this.data = { users: {}, pets: {}, settings: {} };
+      this.data = { users: {}, pets: {}, settings: {}, fleets: {} };
     }
     this.data.users ||= {};
     this.data.pets ||= {};
     this.data.settings ||= {};
+    this.data.fleets ||= {};
   }
 
   persist() {
@@ -96,8 +113,52 @@ class JsonStore {
     return valor;
   }
 
-  // Fase 5 (frotas) vai consultar a frota real aqui. Por enquanto: sem frota.
-  async getFleet() { return null; }
+  async getFleet(guildId, userId) {
+    const frota = this.data.fleets[this.chave(guildId, userId)];
+    return frota ? { ...frota } : null;
+  }
+
+  // Escolha permanente: nunca sobrescreve um registro existente.
+  async setFleet(guildId, userId, fleet, chosenAt = Date.now()) {
+    const chave = this.chave(guildId, userId);
+    if (this.data.fleets[chave]) throw new FleetJaExisteError();
+    const registro = {
+      guild_id: guildId, user_id: userId, fleet, chosen_at: chosenAt,
+    };
+    this.data.fleets[chave] = registro;
+    try {
+      this.persist();
+    } catch (err) {
+      delete this.data.fleets[chave];
+      throw err;
+    }
+    return { ...registro };
+  }
+
+  // Só para o reset administrativo (/frota-resetar).
+  async deleteFleet(guildId, userId) {
+    const chave = this.chave(guildId, userId);
+    const registro = this.data.fleets[chave];
+    if (!registro) return null;
+    delete this.data.fleets[chave];
+    try {
+      this.persist();
+    } catch (err) {
+      this.data.fleets[chave] = registro;
+      throw err;
+    }
+    return { ...registro };
+  }
+
+  async countFleets(guildId) {
+    const contagens = contagensVazias();
+    for (const registro of Object.values(this.data.fleets)) {
+      if (registro.guild_id === guildId && registro.fleet in contagens) {
+        contagens[registro.fleet] += 1;
+      }
+    }
+    return contagens;
+  }
 
   async topPets(guildId, limite = 10) {
     return Object.values(this.data.pets)
@@ -143,6 +204,13 @@ class PgStore {
       CREATE TABLE IF NOT EXISTS igris_settings (
         chave TEXT PRIMARY KEY,
         valor TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS igris_fleets (
+        guild_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        fleet TEXT NOT NULL,
+        chosen_at BIGINT NOT NULL,
+        PRIMARY KEY (guild_id, user_id)
       );
     `);
   }
@@ -234,8 +302,52 @@ class PgStore {
     return valor;
   }
 
-  // Fase 5 (frotas) vai consultar a frota real aqui. Por enquanto: sem frota.
-  async getFleet() { return null; }
+  mapFleet(row) {
+    if (!row) return null;
+    return { ...row, chosen_at: Number(row.chosen_at) };
+  }
+
+  async getFleet(guildId, userId) {
+    const { rows } = await this.pool.query(
+      'SELECT * FROM igris_fleets WHERE guild_id=$1 AND user_id=$2', [guildId, userId],
+    );
+    return this.mapFleet(rows[0]);
+  }
+
+  // Escolha permanente: INSERT ... ON CONFLICT DO NOTHING; se já existe,
+  // nada é sobrescrito e FleetJaExisteError é lançado.
+  async setFleet(guildId, userId, fleet, chosenAt = Date.now()) {
+    const { rows } = await this.pool.query(
+      `INSERT INTO igris_fleets (guild_id, user_id, fleet, chosen_at)
+       VALUES ($1,$2,$3,$4)
+       ON CONFLICT (guild_id, user_id) DO NOTHING
+       RETURNING *`,
+      [guildId, userId, fleet, chosenAt],
+    );
+    if (!rows[0]) throw new FleetJaExisteError();
+    return this.mapFleet(rows[0]);
+  }
+
+  // Só para o reset administrativo (/frota-resetar).
+  async deleteFleet(guildId, userId) {
+    const { rows } = await this.pool.query(
+      'DELETE FROM igris_fleets WHERE guild_id=$1 AND user_id=$2 RETURNING *',
+      [guildId, userId],
+    );
+    return this.mapFleet(rows[0]);
+  }
+
+  async countFleets(guildId) {
+    const contagens = contagensVazias();
+    const { rows } = await this.pool.query(
+      'SELECT fleet, COUNT(*)::int AS total FROM igris_fleets WHERE guild_id=$1 GROUP BY fleet',
+      [guildId],
+    );
+    for (const row of rows) {
+      if (row.fleet in contagens) contagens[row.fleet] = Number(row.total);
+    }
+    return contagens;
+  }
 
   async topPets(guildId, limite = 10) {
     const { rows } = await this.pool.query(
@@ -252,4 +364,4 @@ function createStore(env = process.env) {
   return new JsonStore(env.IGRIS_DATA_FILE || undefined);
 }
 
-module.exports = { JsonStore, PgStore, PetJaExisteError, createStore };
+module.exports = { JsonStore, PgStore, PetJaExisteError, FleetJaExisteError, FLEET_IDS, createStore };

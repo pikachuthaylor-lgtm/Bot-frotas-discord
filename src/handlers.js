@@ -14,6 +14,7 @@ const { createCooldowns } = require('./fun/cooldown');
 const { createFunService } = require('./fun/service');
 const apagarMod = require('./moderation/apagar');
 const apagarFlow = require('./moderation/flow');
+const frotas = require('./fleets/service');
 
 const espera = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -29,6 +30,7 @@ function createHandlers({
   store, config, rng = Math.random, suspenseMs = 1800,
   cooldowns = createCooldowns(),
   pendentesApagar = apagarMod.createPendentesApagar(),
+  pendentesFrota = frotas.createPendentesFrota(),
   agora = () => Date.now(), logger = console,
 }) {
   const central = createCentralService(store);
@@ -146,7 +148,7 @@ function createHandlers({
       entrada: alvo && alvo.joinedAt,
       contaCriada: user.createdAt,
       cargos,
-      frota: frota ? (frota.nome || frota.name || String(frota)) : null,
+      frota: frota ? (frotas.frotaValida(frota.fleet) ? frotas.frotaValida(frota.fleet).nome : frota.fleet) : null,
     };
   }
 
@@ -528,6 +530,251 @@ function createHandlers({
     }
   }
 
+  // --- Fase 5: Frotas (escolha permanente, cargos já existentes) ---
+
+  async function painelFrotas(interaction, { ephemeral = true } = {}) {
+    const [contagens, minha] = await Promise.all([
+      store.countFleets(interaction.guildId),
+      store.getFleet(interaction.guildId, interaction.user.id),
+    ]);
+    return interaction.reply({
+      embeds: [frotas.embedPainelFrotas(contagens, minha)],
+      components: frotas.botoesFrotas(),
+      ephemeral,
+      allowedMentions: { parse: [] },
+    });
+  }
+
+  async function membroCompleto(interaction, userId) {
+    const membros = interaction.guild && interaction.guild.members;
+    if (membros && typeof membros.fetch === 'function') {
+      try { return await membros.fetch(userId); } catch { /* usa o da interação */ }
+    }
+    return interaction.member && interaction.member.id === userId ? interaction.member : null;
+  }
+
+  function botIdDaInteracao(interaction) {
+    return (interaction.client && interaction.client.user && interaction.client.user.id)
+      || (interaction.guild && interaction.guild.members && interaction.guild.members.me
+        && interaction.guild.members.me.id)
+      || null;
+  }
+
+  async function frotaEscolherBotao(interaction, frotaId) {
+    const frota = frotas.frotaValida(frotaId);
+    if (!frota) {
+      return interaction.reply({ content: '⚔️ Frota desconhecida, soldado.', ephemeral: true });
+    }
+    const existente = await store.getFleet(interaction.guildId, interaction.user.id);
+    if (existente) {
+      const atual = frotas.frotaValida(existente.fleet);
+      return interaction.reply({
+        content: `🏴 Você já pertence à frota **${atual ? atual.nome : existente.fleet}**. `
+          + 'A escolha de frota é **permanente** e não pode ser trocada. '
+          + 'Somente um Developer pode resetar com `/frota-resetar`.',
+        ephemeral: true, allowedMentions: { parse: [] },
+      });
+    }
+    const token = pendentesFrota.criar({
+      tipo: 'escolha',
+      userId: interaction.user.id,
+      guildId: interaction.guildId,
+      channelId: interaction.channel.id,
+      frotaId: frota.id,
+    }, agora());
+    return interaction.reply({
+      embeds: [frotas.embedConfirmacaoFrota(frota)],
+      components: frotas.botoesConfirmacaoFrota(token),
+      ephemeral: true,
+      allowedMentions: { parse: [] },
+    });
+  }
+
+  async function frotaConfirmarBotao(interaction, acao, token) {
+    if (acao === 'cancelar') {
+      const cancelou = pendentesFrota.cancelar(token, interaction.user.id);
+      return interaction.update({
+        content: cancelou
+          ? '🏴 Escolha cancelada, soldado. Nenhuma frota foi registrada.'
+          : '⚔️ Essa confirmação não é sua ou já expirou, soldado.',
+        embeds: [], components: [], allowedMentions: { parse: [] },
+      }).catch(() => interaction.reply({
+        content: '⚔️ Essa confirmação não é sua ou já expirou, soldado.',
+        ephemeral: true, allowedMentions: { parse: [] },
+      }));
+    }
+    const consumo = pendentesFrota.consumir(token, {
+      userId: interaction.user.id,
+      guildId: interaction.guildId,
+      channelId: interaction.channel.id,
+    }, agora());
+    if (!consumo.ok || consumo.pedido.tipo !== 'escolha') {
+      const textos = {
+        outro_usuario: '⚔️ Só quem clicou na frota pode confirmar, soldado.',
+        expirado: '⏳ A confirmação expirou, soldado. Abra `/frotas` e escolha de novo.',
+        outro_canal: '⚔️ Confirmação inválida neste canal, soldado.',
+        inexistente: '⚔️ Essa confirmação não existe mais, soldado.',
+      };
+      return interaction.update({
+        content: textos[consumo.motivo] || textos.inexistente,
+        embeds: [], components: [], allowedMentions: { parse: [] },
+      }).catch(() => interaction.reply({
+        content: textos[consumo.motivo] || textos.inexistente,
+        ephemeral: true, allowedMentions: { parse: [] },
+      }));
+    }
+    const member = await membroCompleto(interaction, interaction.user.id);
+    const resultado = await frotas.escolherFrota({
+      guild: interaction.guild,
+      member,
+      frotaId: consumo.pedido.frotaId,
+      config, store,
+      botId: botIdDaInteracao(interaction),
+      agora: agora(), logger,
+    });
+    if (!resultado.ok) {
+      return interaction.update({
+        content: `⚔️ ${resultado.mensagem}`,
+        embeds: [], components: [], allowedMentions: { parse: [] },
+      });
+    }
+    return interaction.update({
+      content: `🏴 **${resultado.frota.emoji} ${resultado.frota.nome}** — sua frota foi registrada na Central, soldado. `
+        + `*${resultado.frota.lema}* A escolha é permanente.`,
+      embeds: [], components: [], allowedMentions: { parse: [] },
+    });
+  }
+
+  async function painelFrotasSlash(interaction) {
+    if (!isAuthority(interaction.member, config)) {
+      return interaction.reply({ embeds: [prefixEmbeds.embedRecusa()], ephemeral: true });
+    }
+    const permissao = botPode(interaction.channel, interaction.guild, PERMS_ENVIAR_EMBED);
+    if (!permissao.ok) {
+      return interaction.reply({
+        content: '⚔️ Perdão, meu senhor. Não tenho permissão para publicar neste canal (faltando: '
+          + permissao.faltando.join(', ') + '). Nada foi publicado.',
+        ephemeral: true, allowedMentions: { parse: [] },
+      });
+    }
+    try {
+      const contagens = await store.countFleets(interaction.guildId);
+      await interaction.channel.send({
+        embeds: [frotas.embedPainelFrotas(contagens, null)],
+        components: frotas.botoesFrotas(),
+        allowedMentions: { parse: [] },
+      });
+    } catch (err) {
+      logger.error('Erro ao publicar painel de frotas:', err && err.message);
+      return interaction.reply({
+        content: '⚔️ A Central encontrou uma falha ao publicar o painel. Nada foi confirmado; tente novamente.',
+        ephemeral: true, allowedMentions: { parse: [] },
+      });
+    }
+    return interaction.reply({
+      content: '✅ Painel de frotas publicado neste canal, meu senhor. Fixe a mensagem para ela ficar visível.',
+      ephemeral: true, allowedMentions: { parse: [] },
+    });
+  }
+
+  async function frotaResetarSlash(interaction) {
+    if (!isAuthority(interaction.member, config)) {
+      return interaction.reply({ embeds: [prefixEmbeds.embedRecusa()], ephemeral: true });
+    }
+    const alvo = alvoDaInteracao(interaction);
+    if (!alvo) {
+      return interaction.reply({
+        content: '⚔️ Uso: `/frota-resetar membro`, meu senhor.',
+        ephemeral: true, allowedMentions: { parse: [] },
+      });
+    }
+    const registro = await store.getFleet(interaction.guildId, alvo.id);
+    const memberAlvo = await membroCompleto(interaction, alvo.id);
+    const cargosAtuais = memberAlvo
+      ? await frotas.cargosDeFrotaDoMembro(interaction.guild, memberAlvo, config)
+      : [];
+    if (!registro && !cargosAtuais.length) {
+      return interaction.reply({
+        content: `🏴 **${alvo.nome}** não tem frota registrada nem cargo de frota. Nada a resetar, meu senhor.`,
+        ephemeral: true, allowedMentions: { parse: [] },
+      });
+    }
+    const token = pendentesFrota.criar({
+      tipo: 'reset',
+      userId: interaction.user.id,
+      guildId: interaction.guildId,
+      channelId: interaction.channel.id,
+      alvoId: alvo.id,
+      alvoNome: alvo.nome,
+    }, agora());
+    return interaction.reply({
+      embeds: [frotas.embedConfirmacaoReset(alvo.nome, registro)],
+      components: frotas.botoesConfirmacaoReset(token),
+      ephemeral: true,
+      allowedMentions: { parse: [] },
+    });
+  }
+
+  async function frotaResetBotao(interaction, acao, token) {
+    if (!isAuthority(interaction.member, config)) {
+      return interaction.reply({ embeds: [prefixEmbeds.embedRecusa()], ephemeral: true });
+    }
+    if (acao === 'cancelar') {
+      const cancelou = pendentesFrota.cancelar(token, interaction.user.id);
+      return interaction.update({
+        content: cancelou
+          ? '♻️ Reset cancelado, meu senhor. Nada foi alterado.'
+          : '⚔️ Essa confirmação não é sua ou já expirou.',
+        embeds: [], components: [], allowedMentions: { parse: [] },
+      }).catch(() => interaction.reply({
+        content: '⚔️ Essa confirmação não é sua ou já expirou.',
+        ephemeral: true, allowedMentions: { parse: [] },
+      }));
+    }
+    const consumo = pendentesFrota.consumir(token, {
+      userId: interaction.user.id,
+      guildId: interaction.guildId,
+      channelId: interaction.channel.id,
+    }, agora());
+    if (!consumo.ok || consumo.pedido.tipo !== 'reset') {
+      const textos = {
+        outro_usuario: '⚔️ Só quem chamou o comando pode confirmar, soldado.',
+        expirado: '⏳ A confirmação expirou, meu senhor. Chame `/frota-resetar` de novo.',
+        outro_canal: '⚔️ Confirmação inválida neste canal.',
+        inexistente: '⚔️ Essa confirmação não existe mais.',
+      };
+      return interaction.update({
+        content: textos[consumo.motivo] || textos.inexistente,
+        embeds: [], components: [], allowedMentions: { parse: [] },
+      }).catch(() => interaction.reply({
+        content: textos[consumo.motivo] || textos.inexistente,
+        ephemeral: true, allowedMentions: { parse: [] },
+      }));
+    }
+    const memberAlvo = await membroCompleto(interaction, consumo.pedido.alvoId);
+    const resultado = await frotas.resetarFrota({
+      guild: interaction.guild,
+      member: memberAlvo,
+      userId: consumo.pedido.alvoId,
+      config, store,
+      botId: botIdDaInteracao(interaction),
+      logger,
+      autorNome: nomeDoMembro(interaction.member, interaction.user.username),
+    });
+    if (!resultado.ok) {
+      return interaction.update({
+        content: `⚔️ ${resultado.mensagem}`,
+        embeds: [], components: [], allowedMentions: { parse: [] },
+      });
+    }
+    return interaction.update({
+      content: `♻️ Frota de **${consumo.pedido.alvoNome}** resetada, meu senhor. `
+        + 'O membro já pode escolher uma nova frota em `/frotas`.',
+      embeds: [], components: [], allowedMentions: { parse: [] },
+    });
+  }
+
+
   async function handleInteraction(interaction) {
     if (!interaction.inGuild()) {
       if (interaction.isRepliable()) {
@@ -551,18 +798,25 @@ function createHandlers({
       if (interaction.commandName === 'anunciar') return anunciarSlash(interaction);
       if (interaction.commandName === 'central') return centralSlash(interaction);
       if (interaction.commandName === 'apagar') return apagarSlash(interaction);
+      if (interaction.commandName === 'frotas') return painelFrotas(interaction);
+      if (interaction.commandName === 'painel-frotas') return painelFrotasSlash(interaction);
+      if (interaction.commandName === 'frota-resetar') return frotaResetarSlash(interaction);
       return undefined;
     }
 
     if (interaction.isButton()) {
       const [grupo, acao, ownerId] = interaction.customId.split(':');
       if (grupo === 'apagar') return apagarBotao(interaction, acao, ownerId);
+      if (grupo === 'frota' && acao === 'escolher') return frotaEscolherBotao(interaction, ownerId);
+      if (grupo === 'frota') return frotaConfirmarBotao(interaction, acao, ownerId);
+      if (grupo === 'frota-reset') return frotaResetBotao(interaction, acao, ownerId);
       if (grupo === 'central') {
         if (acao === 'minha') return mostrarCartao(interaction, { ephemeral: true });
         if (acao === 'invocar') return invocar(interaction, { ephemeral: true });
         if (acao === 'ajuda') return ajuda(interaction);
         if (acao === 'perfil') return userinfo(interaction, interaction.member || interaction.user);
         if (acao === 'ranking') return ranking(interaction, { ephemeral: true });
+        if (acao === 'frotas') return painelFrotas(interaction);
         if (acao === 'status') return alterarCentral(interaction, ownerId);
       }
       if (grupo === 'painel') {
@@ -581,7 +835,7 @@ function createHandlers({
     return undefined;
   }
 
-  return { handleInteraction, invocar, mostrarCartao, ranking, cuidar, painelCentral, ajuda, userinfo, alterarCentral, igrisSlash, anunciarSlash, centralSlash, central };
+  return { handleInteraction, invocar, mostrarCartao, ranking, cuidar, painelCentral, ajuda, userinfo, alterarCentral, igrisSlash, anunciarSlash, centralSlash, painelFrotas, painelFrotasSlash, frotaResetarSlash, central };
 }
 
 module.exports = { createHandlers, formatarTempo };

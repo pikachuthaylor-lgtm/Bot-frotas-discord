@@ -49,6 +49,19 @@ const commands = [
         { name: '🔴 Desligada', value: 'desligada' },
         { name: '♻️ Reativada', value: 'reativada' },
       )),
+  new SlashCommandBuilder()
+    .setName('frotas')
+    .setDescription('Painel das frotas: escolha a sua (permanente)'),
+  new SlashCommandBuilder()
+    .setName('painel-frotas')
+    .setDescription('Publicar o painel fixo de frotas neste canal (Developer/dono)'),
+  new SlashCommandBuilder()
+    .setName('frota-resetar')
+    .setDescription('Resetar a frota de um membro (Developer/dono)')
+    .addUserOption((option) => option
+      .setName('membro')
+      .setDescription('Membro cuja frota será resetada')
+      .setRequired(true)),
   new SlashCommandBuilder().setName('invocar').setDescription('Invoque sua sombra (uma por pessoa)'),
   new SlashCommandBuilder().setName('minha-sombra').setDescription('Veja e cuide da sua sombra'),
   new SlashCommandBuilder().setName('ranking-sombras').setDescription('Top 10 sombras do servidor'),
@@ -104,6 +117,9 @@ const slashMeta = [
   { nome: 'userinfo', uso: '/userinfo [membro]', descricao: 'Informações de um membro e sua frota', categoria: 'Central' },
   { nome: 'anunciar', uso: '/anunciar texto [canal]', descricao: 'Comunicado da Central (Developer/dono)', categoria: 'Administração' },
   { nome: 'central', uso: '/central status', descricao: 'Status da Central (Developer/dono)', categoria: 'Administração' },
+  { nome: 'frotas', uso: '/frotas', descricao: 'Painel das frotas (escolha permanente)', categoria: 'Frotas' },
+  { nome: 'painel-frotas', uso: '/painel-frotas', descricao: 'Publicar painel fixo de frotas (Developer/dono)', categoria: 'Administração' },
+  { nome: 'frota-resetar', uso: '/frota-resetar membro', descricao: 'Resetar a frota de um membro (Developer/dono)', categoria: 'Administração' },
   { nome: 'invocar', uso: '/invocar', descricao: 'Invocar sua sombra (uma por pessoa)', categoria: 'Sombras' },
   { nome: 'minha-sombra', uso: '/minha-sombra', descricao: 'Ver e cuidar da sua sombra', categoria: 'Sombras' },
   { nome: 'ranking-sombras', uso: '/ranking-sombras', descricao: 'Top 10 sombras do servidor', categoria: 'Sombras' },

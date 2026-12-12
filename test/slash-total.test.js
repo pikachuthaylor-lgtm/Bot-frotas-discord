@@ -98,6 +98,7 @@ test('registro slash completo: opções e choices de igris/anunciar/central', ()
   const nomes = commands.map((c) => c.name);
   assert.deepEqual(nomes, [
     'igris', 'ajuda', 'userinfo', 'anunciar', 'central',
+    'frotas', 'painel-frotas', 'frota-resetar',
     'invocar', 'minha-sombra', 'ranking-sombras',
     'zoar', 'julgar', 'bomdia', 'boatarde', 'boanoite', 'apagar',
   ]);

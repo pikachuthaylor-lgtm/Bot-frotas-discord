@@ -1,0 +1,531 @@
+'use strict';
+
+const crypto = require('crypto');
+const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+const { COR } = require('../identity');
+const { botPode, PERMS_ENVIAR_EMBED } = require('../prefix/permissions');
+const { FleetJaExisteError } = require('../db');
+
+// Fase 5 — Frotas. SEGURANÇA MÁXIMA (servidor do chefe):
+//  - os cargos das frotas JÁ EXISTEM: o Igris NUNCA cria cargo novo;
+//  - escolha permanente, com confirmação em dois cliques;
+//  - antes de qualquer mudança: banco sem frota, nenhum cargo de frota
+//    no membro, cargo localizado, bot com Manage Roles e hierarquia ok;
+//  - qualquer checagem falhando = nada é salvo e nenhum cargo é mexido;
+//  - ordem: checagens -> atribuir cargo -> salvar banco -> log;
+//    se salvar falhar, o cargo atribuído é removido (rollback).
+
+const FROTAS = [
+  { id: 'PURIN', nome: 'PURIN', emoji: '🍮', lema: 'Doçura que esconde veneno.' },
+  { id: 'BLOODLINES', nome: 'BLOODLINES', emoji: '🩸', lema: 'O sangue reconhece os seus.' },
+  { id: 'DELTA', nome: 'DELTA', emoji: '🔺', lema: 'Precisão acima de tudo.' },
+  { id: 'SOL', nome: 'SOL', emoji: '☀️', lema: 'A luz que não se apaga.' },
+  { id: 'CARMESIM', nome: 'CARMESIM', emoji: '🟥', lema: 'Vermelho como a Central.' },
+];
+const FROTA_POR_ID = Object.fromEntries(FROTAS.map((f) => [f.id, f]));
+const CONFIRMACAO_MS = 60 * 1000;
+
+function frotaValida(id) {
+  return FROTA_POR_ID[String(id || '').toUpperCase()] || null;
+}
+
+function paraArray(colecao) {
+  if (!colecao) return [];
+  if (Array.isArray(colecao)) return colecao;
+  if (typeof colecao.values === 'function') {
+    try { return [...colecao.values()]; } catch { return []; }
+  }
+  return [];
+}
+
+function cargosDoServidor(guild) {
+  return paraArray(guild && guild.roles && guild.roles.cache);
+}
+
+function idsDeCargosDoMembro(member) {
+  const cache = member && member.roles && member.roles.cache;
+  if (!cache) return new Set();
+  if (Array.isArray(cache)) {
+    return new Set(cache.map((r) => (typeof r === 'string' ? r : r && r.id)).filter(Boolean));
+  }
+  if (typeof cache.keys === 'function') {
+    try { return new Set(cache.keys()); } catch { /* segue */ }
+  }
+  return new Set(paraArray(cache).map((r) => r && r.id).filter(Boolean));
+}
+
+// Cargo configurado por ID é autoritativo: se o ID não existir no
+// servidor, NÃO cai para busca por nome (evita atribuir cargo errado).
+function cargoConfiguradoId(config, frotaId) {
+  const ids = (config && config.fleetRoleIds) || {};
+  return ids[frotaId] || null;
+}
+
+function encontrarCargoNaLista(cargos, frota, config) {
+  const idConfigurado = cargoConfiguradoId(config, frota.id);
+  if (idConfigurado) return cargos.find((r) => r && r.id === idConfigurado) || null;
+  const alvo = frota.nome.toLowerCase();
+  return cargos.find((r) => r && String(r.name || '').trim().toLowerCase() === alvo) || null;
+}
+
+async function resolverCargoDaFrota(guild, frota, config) {
+  let cargo = encontrarCargoNaLista(cargosDoServidor(guild), frota, config);
+  if (cargo) return cargo;
+  const roles = guild && guild.roles;
+  if (roles && typeof roles.fetch === 'function') {
+    try {
+      const idConfigurado = cargoConfiguradoId(config, frota.id);
+      const resultado = idConfigurado ? await roles.fetch(idConfigurado) : await roles.fetch();
+      if (resultado && resultado.id) return resultado;
+      cargo = encontrarCargoNaLista(paraArray(resultado), frota, config);
+      if (cargo) return cargo;
+    } catch { /* cargo não localizado: tratado por quem chamou */ }
+  }
+  return null;
+}
+
+// Todos os cargos conhecidos de frotas que o membro já tem (para bloquear
+// escolha e para o reset). Com ID configurado, só aquele ID conta; sem ID,
+// qualquer cargo com o nome exato da frota conta.
+async function cargosDeFrotaDoMembro(guild, member, config) {
+  const idsDoMembro = idsDeCargosDoMembro(member);
+  const cargos = cargosDoServidor(guild);
+  const encontrados = [];
+  for (const frota of FROTAS) {
+    const idConfigurado = cargoConfiguradoId(config, frota.id);
+    const candidatos = idConfigurado
+      ? cargos.filter((r) => r && r.id === idConfigurado)
+      : cargos.filter((r) => r && String(r.name || '').trim().toLowerCase() === frota.nome.toLowerCase());
+    // Mesmo se o cargo não estiver no cache, o ID configurado no membro conta.
+    if (idConfigurado && idsDoMembro.has(idConfigurado)
+      && !candidatos.some((r) => r.id === idConfigurado)) {
+      candidatos.push({ id: idConfigurado, name: frota.nome, position: null });
+    }
+    for (const cargo of candidatos) {
+      if (idsDoMembro.has(cargo.id)) encontrados.push({ frota, cargo });
+    }
+  }
+  return encontrados;
+}
+
+function temPermissao(permissoes, nome) {
+  if (!permissoes) return false;
+  try {
+    if (typeof permissoes.has === 'function') {
+      return Boolean(permissoes.has(nome) || permissoes.has('Administrator'));
+    }
+  } catch { return false; }
+  if (Array.isArray(permissoes)) {
+    return permissoes.includes(nome) || permissoes.includes('Administrator');
+  }
+  return false;
+}
+
+async function resolverBot(guild, botId) {
+  const membros = guild && guild.members;
+  if (membros && membros.me) return membros.me;
+  if (membros && botId && typeof membros.fetch === 'function') {
+    try { return await membros.fetch(botId); } catch { return null; }
+  }
+  return null;
+}
+
+// Confere Manage Roles + hierarquia de forma ESTRITA: sem confirmar, recusa.
+function botPodeGerenciarCargo(botMember, cargo) {
+  if (!botMember) {
+    return { ok: false, motivo: 'sem_permissao', mensagem: 'Não consegui confirmar minhas permissões neste servidor.' };
+  }
+  if (!temPermissao(botMember.permissions, 'ManageRoles')) {
+    return {
+      ok: false, motivo: 'sem_permissao',
+      mensagem: 'Não tenho a permissão **Gerenciar Cargos** (Manage Roles) neste servidor.',
+    };
+  }
+  if (cargo && cargo.managed) {
+    return {
+      ok: false, motivo: 'hierarquia',
+      mensagem: `O cargo **${cargo.name}** é gerenciado por integração e não pode ser atribuído manualmente.`,
+    };
+  }
+  if (cargo && cargo.editable === false) {
+    return {
+      ok: false, motivo: 'hierarquia',
+      mensagem: `O cargo **${cargo.name}** está acima do meu cargo ou fora do meu alcance. `
+        + 'O cargo do Igris precisa ficar **acima** dos cargos de frota na lista de cargos.',
+    };
+  }
+  const topoBot = botMember.roles && botMember.roles.highest
+    ? botMember.roles.highest.position : null;
+  const posicaoCargo = cargo ? cargo.position : null;
+  if (!Number.isFinite(topoBot) || !Number.isFinite(posicaoCargo)) {
+    return {
+      ok: false, motivo: 'hierarquia',
+      mensagem: 'Não consegui confirmar a hierarquia de cargos. '
+        + 'O cargo do Igris precisa ficar **acima** dos cargos de frota na lista de cargos.',
+    };
+  }
+  if (topoBot <= posicaoCargo) {
+    return {
+      ok: false, motivo: 'hierarquia',
+      mensagem: `O cargo **${cargo.name}** está acima do meu cargo. `
+        + 'O cargo do Igris precisa ficar **acima** dos cargos de frota na lista de cargos.',
+    };
+  }
+  return { ok: true };
+}
+
+function falha(motivo, mensagem) {
+  return { ok: false, motivo, mensagem };
+}
+
+// Valida tudo ANTES de mexer em qualquer coisa.
+async function validarEscolha({ guild, member, frotaId, config, store, botId = null }) {
+  const frota = frotaValida(frotaId);
+  if (!frota) return falha('frota_invalida', 'Frota desconhecida, soldado.');
+  if (!guild || !member) return falha('sem_membro', 'Não consegui localizar você neste servidor.');
+
+  const existente = await store.getFleet(guild.id, member.id);
+  if (existente) {
+    const atual = frotaValida(existente.fleet);
+    return falha('ja_tem_frota',
+      `Você já pertence à frota **${atual ? atual.nome : existente.fleet}**. `
+      + 'A escolha de frota é **permanente** e não pode ser trocada. '
+      + 'Somente um Developer pode resetar com `/frota-resetar`.');
+  }
+
+  const cargosAtuais = await cargosDeFrotaDoMembro(guild, member, config);
+  if (cargosAtuais.length) {
+    const nomes = [...new Set(cargosAtuais.map((c) => c.frota.nome))].join(', ');
+    return falha('ja_tem_cargo',
+      `Você já carrega o cargo da frota **${nomes}** no Discord, mas não há registro na Central. `
+      + 'Para não criar bagunça, nada foi alterado. Peça a um Developer para conferir '
+      + 'com `/frota-resetar` antes de escolher.');
+  }
+
+  const cargo = await resolverCargoDaFrota(guild, frota, config);
+  if (!cargo) {
+    return falha('cargo_nao_encontrado',
+      `Não encontrei o cargo **${frota.nome}** neste servidor. `
+      + 'Os cargos de frota precisam já existir com esse nome exato '
+      + '(ou o ID configurado nas variáveis do bot). Nada foi salvo.');
+  }
+
+  const botMember = await resolverBot(guild, botId);
+  const permissao = botPodeGerenciarCargo(botMember, cargo);
+  if (!permissao.ok) {
+    return falha(permissao.motivo,
+      `${permissao.mensagem} Nada foi salvo — avise um Developer para corrigir e tente de novo.`);
+  }
+
+  if (!member.roles || typeof member.roles.add !== 'function'
+    || typeof member.roles.remove !== 'function') {
+    return falha('sem_membro', 'Não consegui acessar seus cargos neste servidor. Nada foi salvo.');
+  }
+
+  return { ok: true, frota, cargo, botMember };
+}
+
+// Executa a escolha já confirmada: checagens -> cargo -> banco -> log,
+// com rollback do cargo se o banco falhar.
+async function escolherFrota({
+  guild, member, frotaId, config, store, botId = null, agora = Date.now(), logger = console,
+}) {
+  const validacao = await validarEscolha({ guild, member, frotaId, config, store, botId });
+  if (!validacao.ok) return validacao;
+  const { frota, cargo } = validacao;
+
+  try {
+    await member.roles.add(cargo, `Igris: escolha permanente da frota ${frota.nome}`);
+  } catch (err) {
+    if (logger) logger.error('Erro ao atribuir cargo de frota:', err && err.message);
+    return falha('erro_cargo',
+      'O Discord recusou a atribuição do cargo. Nada foi salvo — avise um Developer para conferir '
+      + 'a permissão Gerenciar Cargos e a posição do cargo do Igris.');
+  }
+
+  let registro;
+  try {
+    registro = await store.setFleet(guild.id, member.id, frota.id, agora);
+  } catch (err) {
+    // Rollback: sem registro no banco, o cargo não pode ficar.
+    try {
+      await member.roles.remove(cargo, 'Igris: rollback — registro da frota não foi salvo');
+    } catch (erroRollback) {
+      if (logger) {
+        logger.error('CRÍTICO: cargo de frota atribuído sem registro e rollback falhou:',
+          erroRollback && erroRollback.message);
+      }
+      return falha('erro_banco_rollback',
+        'Houve uma falha ao registrar sua frota e não consegui desfazer o cargo automaticamente. '
+        + 'Avise um Developer imediatamente para conferir com `/frota-resetar`.');
+    }
+    if (err instanceof FleetJaExisteError || (err && err.code === 'FLEET_JA_EXISTE')) {
+      return falha('ja_tem_frota',
+        'Você já tem uma frota registrada. A escolha é **permanente** e nada foi alterado.');
+    }
+    if (logger) logger.error('Erro ao salvar frota no banco:', err && err.message);
+    return falha('erro_banco',
+      'Houve uma falha ao registrar sua frota na Central e o cargo foi desfeito. Tente novamente.');
+  }
+
+  await registrarLogFrota({
+    guild, config, logger,
+    titulo: '🏴 Nova escolha de frota',
+    descricao: `<@${member.id}> escolheu a frota **${frota.emoji} ${frota.nome}** (escolha permanente).`,
+    frota,
+  });
+
+  return { ok: true, frota, cargo, registro };
+}
+
+// Reset administrativo. Ordem segura para não deixar inconsistência:
+// checa permissão/hierarquia de TODOS os cargos antes -> remove cargos ->
+// apaga registro; se apagar falhar, tenta devolver os cargos (rollback).
+// Se não puder remover cargo, o registro NÃO é apagado.
+async function resetarFrota({
+  guild, member, userId, config, store, botId = null, logger = console, autorNome = null,
+}) {
+  const alvoId = userId || (member && member.id);
+  const registro = await store.getFleet(guild.id, alvoId);
+  const cargosAtuais = member ? await cargosDeFrotaDoMembro(guild, member, config) : [];
+
+  if (!registro && !cargosAtuais.length) {
+    return falha('sem_frota', 'Este membro não tem frota registrada nem cargo de frota. Nada a resetar.');
+  }
+
+  if (cargosAtuais.length) {
+    if (!member.roles || typeof member.roles.remove !== 'function'
+      || typeof member.roles.add !== 'function') {
+      return falha('sem_membro', 'Não consegui acessar os cargos deste membro. Nada foi alterado.');
+    }
+    const botMember = await resolverBot(guild, botId);
+    for (const { cargo } of cargosAtuais) {
+      const permissao = botPodeGerenciarCargo(botMember, cargo);
+      if (!permissao.ok) {
+        return falha(permissao.motivo,
+          `${permissao.mensagem} O registro da frota **não** foi apagado para não deixar inconsistência.`);
+      }
+    }
+  }
+
+  const removidos = [];
+  try {
+    for (const { cargo } of cargosAtuais) {
+      await member.roles.remove(cargo, 'Igris: reset de frota por Developer');
+      removidos.push(cargo);
+    }
+  } catch (err) {
+    // Tenta devolver o que já saiu; registro continua intacto.
+    for (const cargo of removidos) {
+      try { await member.roles.add(cargo, 'Igris: rollback do reset de frota'); } catch { /* log abaixo */ }
+    }
+    if (logger) logger.error('Erro ao remover cargo de frota no reset:', err && err.message);
+    return falha('erro_cargo',
+      'O Discord recusou a remoção de um cargo de frota. O registro **não** foi apagado; '
+      + 'confira Gerenciar Cargos e a hierarquia e tente de novo.');
+  }
+
+  let apagado = null;
+  if (registro) {
+    try {
+      apagado = await store.deleteFleet(guild.id, alvoId);
+    } catch (err) {
+      for (const cargo of removidos) {
+        try { await member.roles.add(cargo, 'Igris: rollback do reset de frota'); } catch { /* log abaixo */ }
+      }
+      if (logger) logger.error('Erro ao apagar registro de frota no reset:', err && err.message);
+      return falha('erro_banco',
+        'Falha ao apagar o registro da frota; tentei devolver os cargos removidos. '
+        + 'Confira o membro antes de tentar de novo.');
+    }
+  }
+
+  const frotaAnterior = registro ? frotaValida(registro.fleet) : null;
+  await registrarLogFrota({
+    guild, config, logger,
+    titulo: '♻️ Frota resetada por Developer',
+    descricao: `<@${alvoId}> teve a frota resetada`
+      + `${frotaAnterior ? ` (era **${frotaAnterior.emoji} ${frotaAnterior.nome}**)` : ''}`
+      + `${autorNome ? ` por **${autorNome}**` : ''}. Já pode escolher uma nova frota.`,
+    frota: frotaAnterior,
+  });
+
+  return { ok: true, registro: apagado || registro, cargosRemovidos: removidos };
+}
+
+// Log no canal das frotas. Falha de log NUNCA desfaz a escolha/reset.
+async function registrarLogFrota({ guild, config, titulo, descricao, frota = null, logger = console }) {
+  try {
+    const canalId = config && config.fleetLogChannelId;
+    if (!guild || !canalId) return false;
+    let canal = guild.channels && guild.channels.cache
+      && typeof guild.channels.cache.get === 'function'
+      ? guild.channels.cache.get(canalId) : null;
+    if (!canal && guild.channels && typeof guild.channels.fetch === 'function') {
+      try { canal = await guild.channels.fetch(canalId); } catch { canal = null; }
+    }
+    if (!canal || typeof canal.send !== 'function') {
+      if (logger) logger.error(`⚠️ Canal de logs das frotas (${canalId}) inacessível; registro segue válido.`);
+      return false;
+    }
+    const permissao = botPode(canal, guild, PERMS_ENVIAR_EMBED);
+    if (!permissao.ok) {
+      if (logger) {
+        logger.error(`⚠️ Sem permissão no canal de logs das frotas (${permissao.faltando.join(', ')}); registro segue válido.`);
+      }
+      return false;
+    }
+    await canal.send({
+      embeds: [new EmbedBuilder()
+        .setColor(COR)
+        .setTitle(titulo)
+        .setDescription(descricao)
+        .setFooter({ text: frota ? `Frota ${frota.nome} · Central de Comando` : 'Central de Comando · Igris' })
+        .setTimestamp()],
+      allowedMentions: { parse: [] },
+    });
+    return true;
+  } catch (err) {
+    if (logger) logger.error('⚠️ Falha ao registrar log de frota:', err && err.message);
+    return false;
+  }
+}
+
+// Confirmações pendentes (dois cliques): uso único, só quem chamou,
+// mesmo servidor/canal, com validade.
+function createPendentesFrota() {
+  const pendentes = new Map();
+  return {
+    criar(dados, agora = Date.now()) {
+      const token = crypto.randomBytes(6).toString('hex');
+      pendentes.set(token, { ...dados, expiraEm: agora + CONFIRMACAO_MS });
+      return token;
+    },
+    consumir(token, { userId, guildId, channelId }, agora = Date.now()) {
+      const pedido = pendentes.get(token);
+      if (!pedido) return { ok: false, motivo: 'inexistente' };
+      if (agora > pedido.expiraEm) {
+        pendentes.delete(token);
+        return { ok: false, motivo: 'expirado' };
+      }
+      if (pedido.userId !== userId) return { ok: false, motivo: 'outro_usuario' };
+      if (pedido.guildId !== guildId || pedido.channelId !== channelId) {
+        return { ok: false, motivo: 'outro_canal' };
+      }
+      pendentes.delete(token);
+      return { ok: true, pedido };
+    },
+    cancelar(token, userId) {
+      const pedido = pendentes.get(token);
+      if (!pedido || pedido.userId !== userId) return false;
+      pendentes.delete(token);
+      return true;
+    },
+  };
+}
+
+// --- Embeds e botões ---
+
+function embedPainelFrotas(contagens = {}, minhaFrota = null) {
+  const linhas = FROTAS.map((f) => {
+    const total = contagens[f.id] || 0;
+    return `${f.emoji} **${f.nome}** — ${total} ${total === 1 ? 'membro' : 'membros'} · *${f.lema}*`;
+  });
+  const embed = new EmbedBuilder()
+    .setColor(COR)
+    .setTitle('🏴 FROTAS DA CENTRAL')
+    .setDescription(
+      'Escolha sua frota, soldado. Cada membro pertence a **uma única frota** '
+      + 'e a escolha é **permanente** — pense bem antes de confirmar.\n\n'
+      + linhas.join('\n'),
+    )
+    .setFooter({ text: 'Central de Comando · Igris' });
+  if (minhaFrota) {
+    const frota = frotaValida(minhaFrota.fleet || minhaFrota);
+    if (frota) {
+      embed.addFields({
+        name: 'Sua frota',
+        value: `${frota.emoji} **${frota.nome}** — escolha permanente registrada na Central.`,
+      });
+    }
+  }
+  return embed;
+}
+
+function botoesFrotas() {
+  const botao = (f) => new ButtonBuilder()
+    .setCustomId(`frota:escolher:${f.id}`)
+    .setLabel(f.nome)
+    .setEmoji(f.emoji)
+    .setStyle(ButtonStyle.Secondary);
+  return [
+    new ActionRowBuilder().addComponents(FROTAS.slice(0, 3).map(botao)),
+    new ActionRowBuilder().addComponents(FROTAS.slice(3).map(botao)),
+  ];
+}
+
+function embedConfirmacaoFrota(frota) {
+  return new EmbedBuilder()
+    .setColor(COR)
+    .setTitle(`${frota.emoji} Entrar para a frota ${frota.nome}?`)
+    .setDescription(
+      `*${frota.lema}*\n\n`
+      + '⚠️ **A escolha de frota é permanente.** Depois de confirmar, você não '
+      + 'poderá trocar de frota — somente um Developer pode resetar.\n\n'
+      + 'Tem certeza, soldado?',
+    )
+    .setFooter({ text: 'Central de Comando · Igris' });
+}
+
+function botoesConfirmacaoFrota(token) {
+  return [new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`frota:confirmar:${token}`)
+      .setLabel('Confirmar escolha permanente').setEmoji('🏴').setStyle(ButtonStyle.Danger),
+    new ButtonBuilder().setCustomId(`frota:cancelar:${token}`)
+      .setLabel('Cancelar').setStyle(ButtonStyle.Secondary),
+  )];
+}
+
+function embedConfirmacaoReset(nomeAlvo, registro) {
+  const frota = registro ? frotaValida(registro.fleet) : null;
+  return new EmbedBuilder()
+    .setColor(COR)
+    .setTitle('♻️ Resetar frota do membro?')
+    .setDescription(
+      `**${nomeAlvo}**${frota ? ` pertence à frota **${frota.emoji} ${frota.nome}**` : ' não tem frota registrada, mas carrega cargo de frota'}.\n\n`
+      + 'O reset apaga o registro na Central e remove o(s) cargo(s) de frota. '
+      + 'Depois, o membro poderá escolher uma nova frota.\n\n'
+      + 'Confirmar, meu senhor?',
+    )
+    .setFooter({ text: 'Central de Comando · Igris' });
+}
+
+function botoesConfirmacaoReset(token) {
+  return [new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`frota-reset:confirmar:${token}`)
+      .setLabel('Confirmar reset').setEmoji('♻️').setStyle(ButtonStyle.Danger),
+    new ButtonBuilder().setCustomId(`frota-reset:cancelar:${token}`)
+      .setLabel('Cancelar').setStyle(ButtonStyle.Secondary),
+  )];
+}
+
+module.exports = {
+  FROTAS,
+  FROTA_POR_ID,
+  CONFIRMACAO_MS,
+  frotaValida,
+  cargosDeFrotaDoMembro,
+  resolverCargoDaFrota,
+  botPodeGerenciarCargo,
+  validarEscolha,
+  escolherFrota,
+  resetarFrota,
+  registrarLogFrota,
+  createPendentesFrota,
+  embedPainelFrotas,
+  botoesFrotas,
+  embedConfirmacaoFrota,
+  botoesConfirmacaoFrota,
+  embedConfirmacaoReset,
+  botoesConfirmacaoReset,
+};

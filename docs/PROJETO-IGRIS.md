@@ -75,3 +75,22 @@ Bot Discord Igris, Cavaleiro das Sombras de Solo Leveling. Node.js, discord.js, 
   necessária. XP futuro por atividade será por contagem, sem ler conteúdo.
 - Segurança mantida: /anunciar e /central só dono/Developer, recusa
   ephemeral, anúncio neutraliza @everyone/@here, permissão do bot conferida.
+
+## Atualização 2026-12-12 — Fase 5 (frotas) implementada
+- Slash: /frotas (painel 3+2 com contagens, botão 🏴 Frotas na Central),
+  /painel-frotas (Developer/dono publica painel fixo), /frota-resetar membro
+  (Developer/dono, confirmação em botão).
+- Banco: igris_fleets (guild_id+user_id PK, fleet, chosen_at), setFleet
+  nunca sobrescreve (escolha permanente), deleteFleet só no reset.
+- Cargos já existentes, nunca criar: nome exato case-insensitive ou ID em
+  FLEET_ROLE_PURIN/BLOODLINES/DELTA/SOL/CARMESIM (ID configurado é
+  autoritativo, sem fallback para nome).
+- Segurança: confirmação em dois cliques; checagens antes de mexer (sem
+  frota no banco, sem cargo de frota no membro, cargo localizado, Manage
+  Roles, hierarquia do bot acima dos cargos de frota); ordem checagens ->
+  cargo -> banco -> log, com rollback do cargo se o banco falhar; log no
+  canal de frotas sem ping, falha de log não desfaz a escolha.
+- Reset: remove cargos antes de apagar o registro; sem permissão/hierarquia
+  para remover, registro fica intacto (sem inconsistência).
+- Permissões necessárias: Manage Roles + cargo do Igris acima dos cinco
+  cargos de frota + acesso ao canal de logs. Sem Administrador.
