@@ -54,6 +54,26 @@ function idsDeCargosDoMembro(member) {
   return new Set(paraArray(cache).map((r) => r && r.id).filter(Boolean));
 }
 
+// Cargo de entrada DINASTIA CARMESIM: se configurado, só quem tem esse
+// cargo pode confirmar a escolha de frota. O bot NUNCA atribui nem remove
+// esse cargo — ele só confere. Sem ID configurado, todos podem escolher.
+function temCargoDinastia(member, config) {
+  const roleId = config && config.dinastiaCarmesimRoleId;
+  if (!roleId) return true;
+  return idsDeCargosDoMembro(member).has(roleId);
+}
+
+function verificarGateDinastia(member, config) {
+  if (temCargoDinastia(member, config)) return { ok: true };
+  return {
+    ok: false,
+    motivo: 'sem_dinastia',
+    mensagem: 'Para escolher uma frota, você precisa do cargo **DINASTIA CARMESIM**, soldado. '
+      + 'Sem ele, a Central não registra sua escolha. Procure um Developer se acredita '
+      + 'que já deveria ter esse cargo.',
+  };
+}
+
 // Cargo configurado por ID é autoritativo: se o ID não existir no
 // servidor, NÃO cai para busca por nome (evita atribuir cargo errado).
 function cargoConfiguradoId(config, frotaId) {
@@ -193,6 +213,9 @@ async function validarEscolha({ guild, member, frotaId, config, store, botId = n
       + 'Somente um Developer pode resetar com `/frota-resetar`.');
   }
 
+  const gate = verificarGateDinastia(member, config);
+  if (!gate.ok) return falha(gate.motivo, gate.mensagem);
+
   const cargosAtuais = await cargosDeFrotaDoMembro(guild, member, config);
   if (cargosAtuais.length) {
     const nomes = [...new Set(cargosAtuais.map((c) => c.frota.nome))].join(', ');
@@ -268,6 +291,7 @@ async function escolherFrota({
       'Houve uma falha ao registrar sua frota na Central e o cargo foi desfeito. Tente novamente.');
   }
 
+  await atualizarPainelFixo({ guild, config, store, logger });
   await registrarLogFrota({
     guild, config, logger,
     titulo: '🏴 Nova escolha de frota',
@@ -350,7 +374,104 @@ async function resetarFrota({
     frota: frotaAnterior,
   });
 
+  await atualizarPainelFixo({ guild, config, store, logger });
   return { ok: true, registro: apagado || registro, cargosRemovidos: removidos };
+}
+
+// --- Painel fixo oficial (mensagem parada no canal de frotas) ---
+// /painel-frotas publica e salva a referência (guild/canal/mensagem) no
+// banco. Republicar substitui a referência: o painel antigo continua
+// existindo na tela, mas deixa de ser o oficial (pode ser apagado à mão).
+// As contagens do painel oficial se atualizam após escolha e reset.
+// Falha ao atualizar NUNCA desfaz escolha/reset: só avisa nos logs.
+
+async function resolverCanal(guild, canalId) {
+  if (!guild || !canalId) return null;
+  let canal = guild.channels && guild.channels.cache
+    && typeof guild.channels.cache.get === 'function'
+    ? guild.channels.cache.get(canalId) : null;
+  if (!canal && guild.channels && typeof guild.channels.fetch === 'function') {
+    try { canal = await guild.channels.fetch(canalId); } catch { canal = null; }
+  }
+  return canal || null;
+}
+
+async function publicarPainelFixo({
+  guild, channel, config, store, agora = Date.now(), logger = console,
+}) {
+  const contagens = await store.countFleets(guild.id);
+  const mensagem = await channel.send({
+    embeds: [embedPainelFrotas(contagens, null, {
+      requerDinastia: Boolean(config && config.dinastiaCarmesimRoleId),
+    })],
+    components: botoesFrotas(),
+    allowedMentions: { parse: [] },
+  });
+  if (!mensagem || !mensagem.id) {
+    return falha('sem_mensagem', 'O painel foi enviado, mas não consegui identificar a mensagem para salvar a referência.');
+  }
+  try {
+    const painel = await store.setFleetPanel(guild.id, channel.id, mensagem.id, agora);
+    return { ok: true, painel, mensagem };
+  } catch (err) {
+    if (logger) logger.error('Erro ao salvar referência do painel fixo de frotas:', err && err.message);
+    // Sem referência salva, a mensagem recém-publicada viraria um painel
+    // órfão que nunca atualiza: tenta removê-la para não confundir.
+    try {
+      if (typeof mensagem.delete === 'function') await mensagem.delete();
+    } catch { /* fica para remoção manual, documentado no aviso */ }
+    return falha('erro_banco',
+      'Publiquei o painel, mas não consegui salvar a referência dele na Central. '
+      + 'Se a mensagem tiver ficado no canal, apague-a e tente publicar de novo.');
+  }
+}
+
+async function atualizarPainelFixo({ guild, config, store, logger = console }) {
+  try {
+    if (!guild || !store || typeof store.getFleetPanel !== 'function') return false;
+    const painel = await store.getFleetPanel(guild.id);
+    if (!painel) return false; // nenhum painel oficial publicado ainda
+    const canal = await resolverCanal(guild, painel.channel_id);
+    if (!canal || !canal.messages) {
+      if (logger) {
+        logger.error(`⚠️ Canal do painel fixo de frotas (${painel.channel_id}) inacessível; contagens não atualizadas.`);
+      }
+      return false;
+    }
+    const permissao = botPode(canal, guild, PERMS_ENVIAR_EMBED);
+    if (!permissao.ok) {
+      if (logger) {
+        logger.error(`⚠️ Sem permissão no canal do painel fixo de frotas (${permissao.faltando.join(', ')}); contagens não atualizadas.`);
+      }
+      return false;
+    }
+    let mensagem = null;
+    if (canal.messages.cache && typeof canal.messages.cache.get === 'function') {
+      mensagem = canal.messages.cache.get(painel.message_id) || null;
+    }
+    if (!mensagem && typeof canal.messages.fetch === 'function') {
+      try { mensagem = await canal.messages.fetch(painel.message_id); } catch { mensagem = null; }
+    }
+    if (!mensagem || typeof mensagem.edit !== 'function') {
+      if (logger) {
+        logger.error('⚠️ Mensagem do painel fixo de frotas não encontrada (apagada?); '
+          + 'republique com /painel-frotas. Escolha/reset seguem válidos.');
+      }
+      return false;
+    }
+    const contagens = await store.countFleets(guild.id);
+    await mensagem.edit({
+      embeds: [embedPainelFrotas(contagens, null, {
+        requerDinastia: Boolean(config && config.dinastiaCarmesimRoleId),
+      })],
+      components: botoesFrotas(),
+      allowedMentions: { parse: [] },
+    });
+    return true;
+  } catch (err) {
+    if (logger) logger.error('⚠️ Falha ao atualizar painel fixo de frotas:', err && err.message);
+    return false;
+  }
 }
 
 // Log no canal das frotas. Falha de log NUNCA desfaz a escolha/reset.
@@ -426,18 +547,24 @@ function createPendentesFrota() {
 
 // --- Embeds e botões ---
 
-function embedPainelFrotas(contagens = {}, minhaFrota = null) {
+function embedPainelFrotas(contagens = {}, minhaFrota = null, { requerDinastia = false } = {}) {
   const linhas = FROTAS.map((f) => {
     const total = contagens[f.id] || 0;
     return `${f.emoji} **${f.nome}** — ${total} ${total === 1 ? 'membro' : 'membros'} · *${f.lema}*`;
   });
+  const totalGeral = FROTAS.reduce((soma, f) => soma + (contagens[f.id] || 0), 0);
   const embed = new EmbedBuilder()
     .setColor(COR)
     .setTitle('🏴 FROTAS DA CENTRAL')
     .setDescription(
       'Escolha sua frota, soldado. Cada membro pertence a **uma única frota** '
-      + 'e a escolha é **permanente** — pense bem antes de confirmar.\n\n'
-      + linhas.join('\n'),
+      + 'e a escolha é **permanente** — pense bem antes de confirmar.'
+      + (requerDinastia
+        ? '\n\n👑 Somente membros com o cargo **DINASTIA CARMESIM** podem escolher uma frota.'
+        : '')
+      + '\n\n'
+      + linhas.join('\n')
+      + `\n\n🏴 **Total:** ${totalGeral} ${totalGeral === 1 ? 'membro' : 'membros'} nas frotas da Central.`,
     )
     .setFooter({ text: 'Central de Comando · Igris' });
   if (minhaFrota) {
@@ -517,9 +644,13 @@ module.exports = {
   cargosDeFrotaDoMembro,
   resolverCargoDaFrota,
   botPodeGerenciarCargo,
+  temCargoDinastia,
+  verificarGateDinastia,
   validarEscolha,
   escolherFrota,
   resetarFrota,
+  publicarPainelFixo,
+  atualizarPainelFixo,
   registrarLogFrota,
   createPendentesFrota,
   embedPainelFrotas,

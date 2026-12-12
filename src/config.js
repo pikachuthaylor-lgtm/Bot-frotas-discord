@@ -8,6 +8,7 @@ const PADROES = {
   guildId: '1495972559378976828',
   developerRoleId: '1542329592079974542',
   fleetLogChannelId: '1573845871806779563',
+  dinastiaCarmesimRoleId: '1508495133648224266',
   cor: 0x8b0000, // vermelho-carmesim
   corPreto: 0x0a0a0a,
 };
@@ -37,6 +38,13 @@ function loadConfig(env = process.env) {
     guildId: env.GUILD_ID || PADROES.guildId,
     developerRoleId: env.DEVELOPER_ROLE_ID || PADROES.developerRoleId,
     fleetLogChannelId: env.FLEET_LOG_CHANNEL_ID || PADROES.fleetLogChannelId,
+    // Cargo de entrada das frotas: só quem tem DINASTIA CARMESIM pode
+    // confirmar escolha de frota. O bot nunca atribui nem remove esse
+    // cargo. Env vazia explicitamente (DINASTIA_CARMESIM_ROLE_ID=) desativa
+    // o gate; sem a env, vale o padrão da spec.
+    dinastiaCarmesimRoleId: env.DINASTIA_CARMESIM_ROLE_ID === undefined
+      ? PADROES.dinastiaCarmesimRoleId
+      : (env.DINASTIA_CARMESIM_ROLE_ID || null),
     // Cargos das frotas JÁ EXISTEM no servidor: o Igris nunca cria cargo.
     // Sem ID configurado, procura pelo nome exato (case-insensitive).
     fleetRoleIds: {

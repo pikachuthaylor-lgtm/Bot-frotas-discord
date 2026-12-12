@@ -538,7 +538,9 @@ function createHandlers({
       store.getFleet(interaction.guildId, interaction.user.id),
     ]);
     return interaction.reply({
-      embeds: [frotas.embedPainelFrotas(contagens, minha)],
+      embeds: [frotas.embedPainelFrotas(contagens, minha, {
+        requerDinastia: Boolean(config.dinastiaCarmesimRoleId),
+      })],
       components: frotas.botoesFrotas(),
       ephemeral,
       allowedMentions: { parse: [] },
@@ -572,6 +574,14 @@ function createHandlers({
         content: `🏴 Você já pertence à frota **${atual ? atual.nome : existente.fleet}**. `
           + 'A escolha de frota é **permanente** e não pode ser trocada. '
           + 'Somente um Developer pode resetar com `/frota-resetar`.',
+        ephemeral: true, allowedMentions: { parse: [] },
+      });
+    }
+    const member = await membroCompleto(interaction, interaction.user.id);
+    const gate = frotas.verificarGateDinastia(member || interaction.member, config);
+    if (!gate.ok) {
+      return interaction.reply({
+        content: `👑 ${gate.mensagem}`,
         ephemeral: true, allowedMentions: { parse: [] },
       });
     }
@@ -657,12 +667,12 @@ function createHandlers({
         ephemeral: true, allowedMentions: { parse: [] },
       });
     }
+    let resultado;
     try {
-      const contagens = await store.countFleets(interaction.guildId);
-      await interaction.channel.send({
-        embeds: [frotas.embedPainelFrotas(contagens, null)],
-        components: frotas.botoesFrotas(),
-        allowedMentions: { parse: [] },
+      resultado = await frotas.publicarPainelFixo({
+        guild: interaction.guild,
+        channel: interaction.channel,
+        config, store, agora: agora(), logger,
       });
     } catch (err) {
       logger.error('Erro ao publicar painel de frotas:', err && err.message);
@@ -671,8 +681,16 @@ function createHandlers({
         ephemeral: true, allowedMentions: { parse: [] },
       });
     }
+    if (!resultado.ok) {
+      return interaction.reply({
+        content: `⚔️ ${resultado.mensagem}`,
+        ephemeral: true, allowedMentions: { parse: [] },
+      });
+    }
     return interaction.reply({
-      content: '✅ Painel de frotas publicado neste canal, meu senhor. Fixe a mensagem para ela ficar visível.',
+      content: '✅ Painel fixo de frotas publicado neste canal, meu senhor. Ele fica parado aqui: '
+        + 'as contagens se atualizam sozinhas a cada escolha e reset. '
+        + 'Se já havia um painel oficial, este passa a ser o novo oficial e o antigo pode ser apagado à mão.',
       ephemeral: true, allowedMentions: { parse: [] },
     });
   }

@@ -94,3 +94,24 @@ Bot Discord Igris, Cavaleiro das Sombras de Solo Leveling. Node.js, discord.js, 
   para remover, registro fica intacto (sem inconsistência).
 - Permissões necessárias: Manage Roles + cargo do Igris acima dos cinco
   cargos de frota + acesso ao canal de logs. Sem Administrador.
+- IDs dos cargos de frota no servidor (2026-12-12): PURIN 1564349625681445066, BLOODLINES 1564327394838446170, DELTA 1564330084880359424, SOL 1564389092739780702, CARMESIM 1564331607110721546. Configurados como FLEET_ROLE_* no Railway porque a busca por nome não encontrou os cargos.
+- Cargo de entrada DINASTIA CARMESIM: 1508495133648224266. Painel de frotas é fixo no canal de frotas; quem tem esse cargo vai lá e escolhe a frota.
+
+## Atualização 2026-12-12 — painel fixo de frotas + DINASTIA CARMESIM
+- O painel de frotas fica PARADO (fixo) no canal de frotas: /painel-frotas
+  (Developer/dono) publica a mensagem pública e salva a referência
+  (guild/canal/mensagem) no banco (igris_fleet_panels). Não é painel
+  individual que apaga. Republicar substitui a referência; o painel
+  antigo continua existindo mas deixa de ser o oficial.
+- Contagens por frota e total geral do painel oficial se atualizam
+  sozinhas após cada escolha confirmada e após reset, editando a
+  mensagem oficial. Painel sumido/sem permissão não quebra escolha/reset.
+- Confirmação continua ephemeral só para quem clicou; o painel público
+  nunca é apagado nem editado além das contagens.
+- Cargo de entrada DINASTIA CARMESIM: ID 1508495133648224266 (passado pelo
+  VØID), padrão no config e aceito via env DINASTIA_CARMESIM_ROLE_ID
+  (env vazia desativa o gate). Gate ativo por padrão: só quem tem o cargo
+  confirma escolha de frota; sem ele, aviso ephemeral formal e nada salvo.
+  O bot nunca atribui nem remove esse cargo.
+- /frotas individual continua como consulta ephemeral; caminho principal
+  é o painel fixo no canal de frotas. Botão Frotas na Central continua.

@@ -51,10 +51,10 @@ const commands = [
       )),
   new SlashCommandBuilder()
     .setName('frotas')
-    .setDescription('Painel das frotas: escolha a sua (permanente)'),
+    .setDescription('Consultar as frotas e escolher a sua (permanente)'),
   new SlashCommandBuilder()
     .setName('painel-frotas')
-    .setDescription('Publicar o painel fixo de frotas neste canal (Developer/dono)'),
+    .setDescription('Publicar o painel fixo oficial de frotas neste canal (Developer/dono)'),
   new SlashCommandBuilder()
     .setName('frota-resetar')
     .setDescription('Resetar a frota de um membro (Developer/dono)')
@@ -117,8 +117,8 @@ const slashMeta = [
   { nome: 'userinfo', uso: '/userinfo [membro]', descricao: 'Informações de um membro e sua frota', categoria: 'Central' },
   { nome: 'anunciar', uso: '/anunciar texto [canal]', descricao: 'Comunicado da Central (Developer/dono)', categoria: 'Administração' },
   { nome: 'central', uso: '/central status', descricao: 'Status da Central (Developer/dono)', categoria: 'Administração' },
-  { nome: 'frotas', uso: '/frotas', descricao: 'Painel das frotas (escolha permanente)', categoria: 'Frotas' },
-  { nome: 'painel-frotas', uso: '/painel-frotas', descricao: 'Publicar painel fixo de frotas (Developer/dono)', categoria: 'Administração' },
+  { nome: 'frotas', uso: '/frotas', descricao: 'Consultar frotas e escolher a sua (permanente); o painel oficial fica fixo no canal de frotas', categoria: 'Frotas' },
+  { nome: 'painel-frotas', uso: '/painel-frotas', descricao: 'Publicar o painel fixo oficial de frotas neste canal (Developer/dono)', categoria: 'Administração' },
   { nome: 'frota-resetar', uso: '/frota-resetar membro', descricao: 'Resetar a frota de um membro (Developer/dono)', categoria: 'Administração' },
   { nome: 'invocar', uso: '/invocar', descricao: 'Invocar sua sombra (uma por pessoa)', categoria: 'Sombras' },
   { nome: 'minha-sombra', uso: '/minha-sombra', descricao: 'Ver e cuidar da sua sombra', categoria: 'Sombras' },

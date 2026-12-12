@@ -10,7 +10,8 @@ const { JsonStore, FleetJaExisteError } = require('../src/db');
 const { createHandlers } = require('../src/handlers');
 const frotas = require('../src/fleets/service');
 
-const config = loadConfig({});
+// Gate DINASTIA desligado nestes testes (env vazia); o gate tem testes próprios.
+const config = loadConfig({ DINASTIA_CARMESIM_ROLE_ID: '' });
 
 async function storeTemporaria(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'igris-frotas-'));
@@ -107,7 +108,7 @@ function fakeInteraction(guild, member, {
       id: 'canal1',
       guildId: guild.id,
       permissionsFor: () => ({ has: (p) => permsBotCanal.includes(p) }),
-      async send(payload) { publicados.push(payload); return payload; },
+      async send(payload) { publicados.push(payload); return { id: 'msg-painel-1', ...payload }; },
     },
     user: member.user,
     member,
@@ -336,7 +337,7 @@ test('cargo por ID configurado; ID inexistente não cai para o nome', async (t) 
     ? { ...c, id: '999', name: 'Frota Purin Oficial' } : c));
   const guild = fakeGuild({ cargos });
   const member = registrar(guild, fakeMember(guild));
-  const configComId = loadConfig({ FLEET_ROLE_PURIN: '999' });
+  const configComId = loadConfig({ FLEET_ROLE_PURIN: '999', DINASTIA_CARMESIM_ROLE_ID: '' });
   const ok = await frotas.escolherFrota({
     guild, member, frotaId: 'PURIN', config: configComId, store, logger: loggerSilencioso,
   });
@@ -345,7 +346,7 @@ test('cargo por ID configurado; ID inexistente não cai para o nome', async (t) 
 
   const guild2 = fakeGuild();
   const member2 = registrar(guild2, fakeMember(guild2, { id: 'user2' }));
-  const configIdErrado = loadConfig({ FLEET_ROLE_PURIN: 'nao-existe' });
+  const configIdErrado = loadConfig({ FLEET_ROLE_PURIN: 'nao-existe', DINASTIA_CARMESIM_ROLE_ID: '' });
   const falha = await frotas.escolherFrota({
     guild: guild2, member: member2, frotaId: 'PURIN',
     config: configIdErrado, store, logger: loggerSilencioso,

@@ -91,8 +91,13 @@ estilo/diva, nunca ofensa à orientação; romance é deboche romântico leve.
 Cinco frotas: **PURIN, BLOODLINES, DELTA, SOL e CARMESIM**. Uma por membro,
 escolha **permanente**.
 
-- `/frotas` — painel carmesim com a contagem de membros de cada frota e
-  botões 3 na primeira linha (PURIN, BLOODLINES, DELTA) e 2 na segunda
+- **Caminho principal: o painel fixo no canal de frotas.** Um Developer
+  publica com `/painel-frotas` **dentro do canal de frotas** e a mensagem
+  fica parada lá — não é painel individual que apaga. Quem tem o cargo
+  **DINASTIA CARMESIM** vai até ela e clica na frota; a confirmação aparece
+  só para quem clicou (ephemeral) e o painel público só muda as contagens.
+- `/frotas` — consulta individual (ephemeral) com o mesmo painel e botões
+  3 na primeira linha (PURIN, BLOODLINES, DELTA) e 2 na segunda
   (SOL, CARMESIM). Também há o botão **🏴 Frotas** na Central (`/igris`).
   Quem já tem frota vê a sua no painel e não consegue trocar.
 - Escolher exige **confirmação em dois cliques** ("escolha permanente, tem
@@ -111,8 +116,19 @@ escolha **permanente**.
 - Cada escolha é registrada no canal `FLEET_LOG_CHANNEL_ID` (embed com
   membro, frota e data, sem pingar ninguém). Se o canal estiver
   inacessível, a escolha continua válida e o aviso vai para os logs do bot.
-- `/painel-frotas` — só dono/Developer: publica o painel fixo no canal
-  atual (confere a permissão do bot antes; fixe a mensagem depois).
+- `/painel-frotas` — só dono/Developer: publica o **painel fixo oficial**
+  no canal atual e salva a referência (servidor/canal/mensagem) no banco
+  (`igris_fleet_panels`). As contagens por frota e o total geral se
+  atualizam sozinhas após cada escolha e cada reset, editando essa
+  mensagem. Republicar substitui a referência: o painel antigo continua
+  na tela, mas deixa de ser o oficial (apague-o à mão). Se a mensagem
+  oficial sumir ou o bot perder acesso ao canal, a escolha/reset continua
+  válida e o aviso vai para os logs — basta republicar.
+- **Cargo de entrada DINASTIA CARMESIM** (`DINASTIA_CARMESIM_ROLE_ID`,
+  padrão `1508495133648224266`): só quem tem esse cargo confirma escolha
+  de frota; sem ele, o membro recebe aviso só para ele e nada é salvo.
+  O bot **nunca atribui nem remove** esse cargo. Para desativar o gate,
+  defina a variável vazia (`DINASTIA_CARMESIM_ROLE_ID=`).
 - `/frota-resetar membro` — só dono/Developer, com confirmação em botão:
   remove o(s) cargo(s) de frota e apaga o registro, liberando nova escolha.
   Se não puder remover o cargo (permissão/hierarquia), o registro **não** é

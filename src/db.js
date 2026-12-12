@@ -29,24 +29,26 @@ function contagensVazias() {
 //   savePet(pet), deletePet(guildId,userId), topPets(guildId,limite),
 //   getFleet(guildId,userId), setFleet(guildId,userId,fleet,chosenAt)
 //     [lança FleetJaExisteError, nunca sobrescreve],
-//   deleteFleet(guildId,userId), countFleets(guildId)
+//   deleteFleet(guildId,userId), countFleets(guildId),
+//   getFleetPanel(guildId), setFleetPanel(guildId,channelId,messageId,updatedAt)
 
 class JsonStore {
   constructor(file = path.join(__dirname, '..', 'data', 'local.json')) {
     this.file = file;
-    this.data = { users: {}, pets: {}, settings: {}, fleets: {} };
+    this.data = { users: {}, pets: {}, settings: {}, fleets: {}, fleetPanels: {} };
   }
 
   async init() {
     try {
       this.data = JSON.parse(fs.readFileSync(this.file, 'utf8'));
     } catch {
-      this.data = { users: {}, pets: {}, settings: {}, fleets: {} };
+      this.data = { users: {}, pets: {}, settings: {}, fleets: {}, fleetPanels: {} };
     }
     this.data.users ||= {};
     this.data.pets ||= {};
     this.data.settings ||= {};
     this.data.fleets ||= {};
+    this.data.fleetPanels ||= {};
   }
 
   persist() {
@@ -160,6 +162,28 @@ class JsonStore {
     return contagens;
   }
 
+  async getFleetPanel(guildId) {
+    const painel = this.data.fleetPanels[guildId];
+    return painel ? { ...painel } : null;
+  }
+
+  // Painel fixo oficial das frotas: republicar substitui a referência.
+  async setFleetPanel(guildId, channelId, messageId, updatedAt = Date.now()) {
+    const anterior = this.data.fleetPanels[guildId];
+    const painel = {
+      guild_id: guildId, channel_id: channelId, message_id: messageId, updated_at: updatedAt,
+    };
+    this.data.fleetPanels[guildId] = painel;
+    try {
+      this.persist();
+    } catch (err) {
+      if (anterior) this.data.fleetPanels[guildId] = anterior;
+      else delete this.data.fleetPanels[guildId];
+      throw err;
+    }
+    return { ...painel };
+  }
+
   async topPets(guildId, limite = 10) {
     return Object.values(this.data.pets)
       .filter((p) => p.guild_id === guildId)
@@ -211,6 +235,12 @@ class PgStore {
         fleet TEXT NOT NULL,
         chosen_at BIGINT NOT NULL,
         PRIMARY KEY (guild_id, user_id)
+      );
+      CREATE TABLE IF NOT EXISTS igris_fleet_panels (
+        guild_id TEXT PRIMARY KEY,
+        channel_id TEXT NOT NULL,
+        message_id TEXT NOT NULL,
+        updated_at BIGINT NOT NULL
       );
     `);
   }
@@ -347,6 +377,33 @@ class PgStore {
       if (row.fleet in contagens) contagens[row.fleet] = Number(row.total);
     }
     return contagens;
+  }
+
+  mapFleetPanel(row) {
+    if (!row) return null;
+    return { ...row, updated_at: Number(row.updated_at) };
+  }
+
+  async getFleetPanel(guildId) {
+    const { rows } = await this.pool.query(
+      'SELECT * FROM igris_fleet_panels WHERE guild_id=$1', [guildId],
+    );
+    return this.mapFleetPanel(rows[0]);
+  }
+
+  // Painel fixo oficial das frotas: republicar substitui a referência.
+  async setFleetPanel(guildId, channelId, messageId, updatedAt = Date.now()) {
+    const { rows } = await this.pool.query(
+      `INSERT INTO igris_fleet_panels (guild_id, channel_id, message_id, updated_at)
+       VALUES ($1,$2,$3,$4)
+       ON CONFLICT (guild_id) DO UPDATE
+         SET channel_id = EXCLUDED.channel_id,
+             message_id = EXCLUDED.message_id,
+             updated_at = EXCLUDED.updated_at
+       RETURNING *`,
+      [guildId, channelId, messageId, updatedAt],
+    );
+    return this.mapFleetPanel(rows[0]);
   }
 
   async topPets(guildId, limite = 10) {
