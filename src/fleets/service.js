@@ -16,18 +16,87 @@ const { FleetJaExisteError } = require('../db');
 //    se salvar falhar, o cargo atribuído é removido (rollback).
 
 // Identidade de cada frota: símbolo e cor próprios (visual Dinastia).
+// O Discord só oferece azul/verde/vermelho/cinza para botões; nenhum botão
+// de frota fica cinza. Cada frota ocupa uma linha inteira no painel para
+// facilitar o toque no celular.
 const FROTAS = [
-  { id: 'PURIN', nome: 'PURIN', emoji: '🍮', cor: 0xf2c14e, lema: 'Doçura que esconde veneno.' },
-  { id: 'BLOODLINES', nome: 'BLOODLINES', emoji: '🩸', cor: 0xa31621, lema: 'O sangue reconhece os seus.' },
-  { id: 'DELTA', nome: 'DELTA', emoji: '🔺', cor: 0x3fa7ff, lema: 'Precisão acima de tudo.' },
-  { id: 'SOL', nome: 'SOL', emoji: '☀️', cor: 0xffb020, lema: 'A luz que não se apaga.' },
-  { id: 'CARMESIM', nome: 'CARMESIM', emoji: '🟥', cor: 0x8b0000, lema: 'Vermelho como a Central.' },
+  {
+    id: 'PURIN', nome: 'PURIN', emoji: '🍮', cor: 0xf2c14e,
+    estiloBotao: ButtonStyle.Primary, lema: 'Doçura que esconde veneno.',
+  },
+  {
+    id: 'BLOODLINES', nome: 'BLOODLINES', emoji: '🩸', cor: 0xa31621,
+    estiloBotao: ButtonStyle.Danger, lema: 'O sangue reconhece os seus.',
+  },
+  {
+    id: 'DELTA', nome: 'DELTA', emoji: '🔺', cor: 0x3fa7ff,
+    estiloBotao: ButtonStyle.Primary, lema: 'Precisão acima de tudo.',
+  },
+  {
+    id: 'SOL', nome: 'SOL', emoji: '☀️', cor: 0xffb020,
+    estiloBotao: ButtonStyle.Success, lema: 'A luz que não se apaga.',
+  },
+  {
+    id: 'CARMESIM', nome: 'CARMESIM', emoji: '🟥', cor: 0x8b0000,
+    estiloBotao: ButtonStyle.Danger, lema: 'Vermelho como a Central.',
+  },
 ];
 const FROTA_POR_ID = Object.fromEntries(FROTAS.map((f) => [f.id, f]));
 const CONFIRMACAO_MS = 60 * 1000;
 
 function frotaValida(id) {
   return FROTA_POR_ID[String(id || '').toUpperCase()] || null;
+}
+
+// Emoji personalizado opcional por frota (FLEET_EMOJI_*). Aceita:
+//  - ID numérico puro do emoji: 123456789012345678
+//  - código estático do Discord: <:nome:123456789012345678>
+//  - código animado do Discord: <a:nome:123456789012345678>
+// Qualquer outro valor é ignorado e o painel volta ao emoji unicode da
+// frota, sem quebrar a publicação nem a escolha.
+function parseEmojiPersonalizado(valor) {
+  if (typeof valor !== 'string') return null;
+  const texto = valor.trim();
+  if (/^\d{17,20}$/.test(texto)) {
+    return { id: texto, nome: null, animado: false };
+  }
+  const codigo = texto.match(/^<(a)?:([A-Za-z0-9_]{2,32}):(\d{17,20})>$/);
+  if (!codigo) return null;
+  return { id: codigo[3], nome: codigo[2], animado: codigo[1] === 'a' };
+}
+
+function mapaEmojisPersonalizados(configOuMapa) {
+  if (!configOuMapa || typeof configOuMapa !== 'object') return {};
+  if (configOuMapa.fleetEmojis && typeof configOuMapa.fleetEmojis === 'object') {
+    return configOuMapa.fleetEmojis;
+  }
+  return configOuMapa;
+}
+
+function emojiPersonalizadoDaFrota(frota, configOuMapa) {
+  if (!frota) return null;
+  return parseEmojiPersonalizado(mapaEmojisPersonalizados(configOuMapa)[frota.id]);
+}
+
+// Texto para campos de embed. Com ID puro, usa o nome da frota em
+// minúsculas como nome do código; o Discord resolve o emoji pelo ID.
+function emojiTextoDaFrota(frota, configOuMapa) {
+  const personalizado = emojiPersonalizadoDaFrota(frota, configOuMapa);
+  if (!personalizado) return frota.emoji;
+  const nome = personalizado.nome || frota.id.toLowerCase();
+  return `<${personalizado.animado ? 'a' : ''}:${nome}:${personalizado.id}>`;
+}
+
+// Valor aceito por ButtonBuilder.setEmoji: objeto para emoji do servidor
+// ou string para o emoji unicode padrão.
+function emojiBotaoDaFrota(frota, configOuMapa) {
+  const personalizado = emojiPersonalizadoDaFrota(frota, configOuMapa);
+  if (!personalizado) return frota.emoji;
+  return {
+    id: personalizado.id,
+    name: personalizado.nome || frota.id.toLowerCase(),
+    animated: personalizado.animado,
+  };
 }
 
 function paraArray(colecao) {
@@ -404,8 +473,9 @@ async function publicarPainelFixo({
   const mensagem = await channel.send({
     embeds: [embedPainelFrotas(contagens, null, {
       requerDinastia: Boolean(config && config.dinastiaCarmesimRoleId),
+      config,
     })],
-    components: botoesFrotas(),
+    components: botoesFrotas(config),
     files: [arquivoBanner()],
     allowedMentions: { parse: [] },
   });
@@ -471,8 +541,9 @@ async function atualizarPainelFixo({ guild, config, store, logger = console }) {
     await mensagem.edit({
       embeds: [embedPainelFrotas(contagens, null, {
         requerDinastia: Boolean(config && config.dinastiaCarmesimRoleId),
+        config,
       })],
-      components: botoesFrotas(),
+      components: botoesFrotas(config),
       ...(temAnexo ? {} : { files: [arquivoBanner()] }),
       allowedMentions: { parse: [] },
     });
@@ -556,7 +627,12 @@ function createPendentesFrota() {
 
 // --- Embeds e botões ---
 
-function embedPainelFrotas(contagens = {}, minhaFrota = null, { requerDinastia = false } = {}) {
+function embedPainelFrotas(
+  contagens = {},
+  minhaFrota = null,
+  { requerDinastia = false, config = null, fleetEmojis = null } = {},
+) {
+  const fonteEmojis = fleetEmojis ? { fleetEmojis } : config;
   const totalGeral = FROTAS.reduce((soma, f) => soma + (contagens[f.id] || 0), 0);
   const embed = new EmbedBuilder()
     .setColor(COR_DOURADO)
@@ -572,7 +648,7 @@ function embedPainelFrotas(contagens = {}, minhaFrota = null, { requerDinastia =
       ...FROTAS.map((f) => {
         const total = contagens[f.id] || 0;
         return {
-          name: `${f.emoji} ${f.nome}`,
+          name: `${emojiTextoDaFrota(f, fonteEmojis)} ${f.nome}`,
           value: `**${total}** ${total === 1 ? 'membro' : 'membros'}\n*${f.lema}*`,
           inline: true,
         };
@@ -590,23 +666,24 @@ function embedPainelFrotas(contagens = {}, minhaFrota = null, { requerDinastia =
     if (frota) {
       embed.addFields({
         name: 'Sua frota',
-        value: `${frota.emoji} **${frota.nome}** — escolha permanente registrada na Central.`,
+        value: `${emojiTextoDaFrota(frota, fonteEmojis)} **${frota.nome}** — escolha permanente registrada na Central.`,
       });
     }
   }
   return embed;
 }
 
-function botoesFrotas() {
-  const botao = (f) => new ButtonBuilder()
-    .setCustomId(`frota:escolher:${f.id}`)
-    .setLabel(f.nome)
-    .setEmoji(f.emoji)
-    .setStyle(ButtonStyle.Secondary);
-  return [
-    new ActionRowBuilder().addComponents(FROTAS.slice(0, 3).map(botao)),
-    new ActionRowBuilder().addComponents(FROTAS.slice(3).map(botao)),
-  ];
+function botoesFrotas(config = null) {
+  // Um botão por linha: cinco linhas, que é o limite de linhas de
+  // componentes do Discord. Assim cada frota vira um botão largo e fácil
+  // de tocar no celular, sem a quebra torta do layout 3+2.
+  return FROTAS.map((f) => new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`frota:escolher:${f.id}`)
+      .setLabel(f.nome)
+      .setEmoji(emojiBotaoDaFrota(f, config))
+      .setStyle(f.estiloBotao),
+  ));
 }
 
 function embedConfirmacaoFrota(frota) {
@@ -670,6 +747,9 @@ module.exports = {
   FROTA_POR_ID,
   CONFIRMACAO_MS,
   frotaValida,
+  parseEmojiPersonalizado,
+  emojiTextoDaFrota,
+  emojiBotaoDaFrota,
   cargosDeFrotaDoMembro,
   resolverCargoDaFrota,
   botPodeGerenciarCargo,

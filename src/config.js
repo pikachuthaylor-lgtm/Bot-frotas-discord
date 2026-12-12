@@ -56,6 +56,16 @@ function loadConfig(env = process.env) {
       SOL: env.FLEET_ROLE_SOL || null,
       CARMESIM: env.FLEET_ROLE_CARMESIM || null,
     },
+    // Emojis personalizados opcionais das frotas. Aceita ID numérico puro
+    // ou o código do Discord (<:nome:id> / <a:nome:id>); a validação e o
+    // fallback para o emoji unicode ficam no serviço de frotas.
+    fleetEmojis: {
+      PURIN: env.FLEET_EMOJI_PURIN || null,
+      BLOODLINES: env.FLEET_EMOJI_BLOODLINES || null,
+      DELTA: env.FLEET_EMOJI_DELTA || null,
+      SOL: env.FLEET_EMOJI_SOL || null,
+      CARMESIM: env.FLEET_EMOJI_CARMESIM || null,
+    },
     databaseUrl: env.DATABASE_URL || null,
     // GIF opcional da zoação: só https, nunca depender de GIF quebrado.
     zoarGifUrl: /^https:\/\//.test(env.ZOAR_GIF_URL || '') ? env.ZOAR_GIF_URL : null,

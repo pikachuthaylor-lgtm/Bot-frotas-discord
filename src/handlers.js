@@ -545,8 +545,9 @@ function createHandlers({
     return interaction.reply({
       embeds: [frotas.embedPainelFrotas(contagens, minha, {
         requerDinastia: Boolean(config.dinastiaCarmesimRoleId),
+        config,
       })],
-      components: frotas.botoesFrotas(),
+      components: frotas.botoesFrotas(config),
       files: [arquivoBanner()],
       ephemeral,
       allowedMentions: { parse: [] },

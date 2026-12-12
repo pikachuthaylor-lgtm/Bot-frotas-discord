@@ -96,10 +96,24 @@ escolha **permanente**.
   fica parada lá — não é painel individual que apaga. Quem tem o cargo
   **DINASTIA CARMESIM** vai até ela e clica na frota; a confirmação aparece
   só para quem clicou (ephemeral) e o painel público só muda as contagens.
-- `/frotas` — consulta individual (ephemeral) com o mesmo painel e botões
-  3 na primeira linha (PURIN, BLOODLINES, DELTA) e 2 na segunda
-  (SOL, CARMESIM). Também há o botão **🏴 Frotas** na Central (`/igris`).
-  Quem já tem frota vê a sua no painel e não consegue trocar.
+- `/frotas` — consulta individual (ephemeral) com o mesmo painel do painel
+  fixo. Também há o botão **🏴 Frotas** na Central (`/igris`). Quem já tem
+  frota vê a sua no painel e não consegue trocar.
+- **Botões das frotas:** um botão grande por linha (5 linhas, limite do
+  Discord), fácil de tocar no celular e sem quebra torta. Como o Discord só
+  oferece azul, verde, vermelho e cinza, as cores são: **PURIN azul**,
+  **BLOODLINES vermelho**, **DELTA azul**, **SOL verde** e
+  **CARMESIM vermelho** — nenhum botão cinza.
+- **Emojis personalizados das frotas (opcional):** defina
+  `FLEET_EMOJI_PURIN`, `FLEET_EMOJI_BLOODLINES`, `FLEET_EMOJI_DELTA`,
+  `FLEET_EMOJI_SOL` e/ou `FLEET_EMOJI_CARMESIM` com o ID numérico puro do
+  emoji ou com o código do Discord (`<:nome:id>` ou `<a:nome:id>` para
+  animado). O emoji aparece no botão e no campo da frota no painel. Para
+  descobrir o código, digite `\:nome_do_emoji:` no Discord e envie: a
+  mensagem mostra o código para copiar (ou copie só o ID). Variável vazia
+  ou inválida não quebra nada: volta o emoji padrão da frota. Depois de
+  configurar no Railway e reiniciar, republique o painel fixo com
+  `/painel-frotas` para ele pegar os emojis novos na hora.
 - Escolher exige **confirmação em dois cliques** ("escolha permanente, tem
   certeza?"), só de quem clicou, com validade de 60 segundos.
 - **Os cargos das frotas já existem no servidor — o Igris nunca cria cargo.**
@@ -208,6 +222,7 @@ nem commite no GitHub** — ele vive só nas variáveis de ambiente.
 | `DEVELOPER_ROLE_ID` | Não | Cargo Developer = autoridade (padrão da especificação) |
 | `FLEET_LOG_CHANNEL_ID` | Não | Canal de logs das frotas (padrão da especificação) |
 | `FLEET_ROLE_PURIN` etc. | Não | IDs dos cargos de frota já existentes (`FLEET_ROLE_BLOODLINES`, `FLEET_ROLE_DELTA`, `FLEET_ROLE_SOL`, `FLEET_ROLE_CARMESIM`). Vazio = procurar pelo nome exato |
+| `FLEET_EMOJI_PURIN` etc. | Não | Emojis personalizados das frotas (`FLEET_EMOJI_BLOODLINES`, `FLEET_EMOJI_DELTA`, `FLEET_EMOJI_SOL`, `FLEET_EMOJI_CARMESIM`): ID numérico puro ou código `<:nome:id>` / `<a:nome:id>`. Vazio ou inválido = emoji padrão |
 | `PREFIX_ENABLED` | Não | Prefixo legado `!` (padrão `false`: tudo slash). `true` reativa e exige Message Content Intent |
 | `PREFIX` | Não | Prefixo legado, só se `PREFIX_ENABLED=true` (padrão `!`) |
 | `DATABASE_URL` | Não | PostgreSQL. Sem ela, usa arquivo JSON local em `data/local.json` (só para desenvolvimento) |

@@ -134,3 +134,24 @@ Bot Discord Igris, Cavaleiro das Sombras de Solo Leveling. Node.js, discord.js, 
   XP e de cuidados), cor da raridade mantida.
 - Nenhuma regra, comando, customId, permissão ou banco foi alterado:
   só estética e textos de apresentação.
+
+## Atualização 2026-12-12 — botões de frota grandes e coloridos
+- VØID aprovou o painel novo e pediu melhorar os botões com os três:
+  coloridos por frota, um por linha e emojis personalizados do servidor.
+  Isso substitui o layout 3+2 anterior no painel fixo e no /frotas.
+- Layout: 5 linhas, um botão por linha (limite de linhas do Discord),
+  largo e fácil de tocar no celular. Cores possíveis do Discord:
+  PURIN azul (Primary), BLOODLINES vermelho (Danger), DELTA azul
+  (Primary), SOL verde (Success), CARMESIM vermelho (Danger). Nenhum
+  botão de frota cinza. CustomIds inalterados (frota:escolher:<FROTA>).
+- Emojis personalizados opcionais via FLEET_EMOJI_PURIN,
+  FLEET_EMOJI_BLOODLINES, FLEET_EMOJI_DELTA, FLEET_EMOJI_SOL e
+  FLEET_EMOJI_CARMESIM. Aceita ID numérico puro (17-20 dígitos) ou
+  código do Discord <:nome:id> / <a:nome:id>. Quando válido, aparece
+  no botão e no campo da frota no painel; vazio ou inválido volta ao
+  emoji unicode padrão sem quebrar. Para descobrir o código, o VØID
+  digita \:nome_do_emoji: no Discord e envia: a mensagem mostra o
+  código para copiar. Depois de configurar os IDs no Railway e
+  reiniciar, republicar o painel fixo com /painel-frotas.
+- Confirmação continua verde/vermelho como estava; Central sem mudança
+  de layout. Nenhuma regra, permissão ou banco foi alterado.

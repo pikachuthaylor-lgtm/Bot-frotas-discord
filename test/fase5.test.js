@@ -161,7 +161,7 @@ test('banco: frota permanente nunca sobrescreve, contagens e delete', async (t) 
   assert.equal(await store.deleteFleet(config.guildId, 'u1'), null);
 });
 
-test('/frotas: painel 3+2 com contagens; Central tem botão Frotas', async (t) => {
+test('/frotas: painel com um botão por linha e contagens; Central tem botão Frotas', async (t) => {
   const store = await storeTemporaria(t);
   await store.setFleet(config.guildId, 'u9', 'DELTA');
   await store.setFleet(config.guildId, 'u8', 'DELTA');
@@ -175,8 +175,7 @@ test('/frotas: painel 3+2 com contagens; Central tem botão Frotas', async (t) =
   assert.equal(payload.ephemeral, true);
   const botoes = linhas(payload);
   assert.deepEqual(botoes.map((l) => l.map((b) => b.label)), [
-    ['PURIN', 'BLOODLINES', 'DELTA'],
-    ['SOL', 'CARMESIM'],
+    ['PURIN'], ['BLOODLINES'], ['DELTA'], ['SOL'], ['CARMESIM'],
   ]);
   assert.match(JSON.stringify(payload.embeds[0].toJSON().fields), /DELTA/);
   assert.match(JSON.stringify(payload.embeds[0].toJSON().fields), /\*\*2\*\* membros/);
@@ -379,7 +378,7 @@ test('/painel-frotas: só autoridade publica; sem permissão no canal não publi
   const ok = fakeInteraction(guild, dev, { commandName: 'painel-frotas' });
   await handlers.handleInteraction(ok.interaction);
   assert.equal(ok.publicados.length, 1);
-  assert.deepEqual(linhas(ok.publicados[0]).map((l) => l.length), [3, 2]);
+  assert.deepEqual(linhas(ok.publicados[0]).map((l) => l.length), [1, 1, 1, 1, 1]);
   assert.deepEqual(ok.publicados[0].allowedMentions, { parse: [] });
   assert.match(ok.respostas[0].payload.content, /publicado/);
 });
