@@ -7,7 +7,13 @@ os atributos e golpes já estão estruturados para isso.
 
 ## Sombras (Etapa 1, online)
 
-- `/igris` — painel com botões Invocar / Minha sombra / Ranking
+- `/igris` — **Central de Comando** (comando principal, sem depender de prefixo):
+  embed carmesim com status real e botões 🖤 Minha sombra, ⚔️ Invocar sombra,
+  📜 Ajuda, 👤 Meu perfil e 🏆 Ranking (respostas pessoais ephemeral), mais o
+  controle de status da Central (Ligada/Manutenção/Desligada/Reativada), visível
+  para todos e operável só por dono/Developer
+- `/ajuda` — painel com todas as ordens implementadas (slash + prefixo)
+- `/userinfo [membro]` — informações do membro e sua frota
 - `/invocar` — invocação com suspense ("Erga-se...") e raridade:
   Comum 55% · Incomum 25% · Raro 12% · Épico 5,5% · Lendário 2% · Mítico 0,5%
 - `/minha-sombra` — cartão da sombra (nível, rank E–S, HP/ATK/DEF/SPD, fome/energia/felicidade)
@@ -42,7 +48,10 @@ Comandos com `!` só funcionam com a **Message Content Intent** (e a
 [Discord Developer Portal](https://discord.com/developers/applications) →
 aplicativo Igris → aba **Bot** → **Privileged Gateway Intents** → ligar as
 duas, salvar e reiniciar o bot. Se estiverem desligadas, o Igris **não cai**:
-ele sobe só com slash commands (sombras funcionando) e avisa nos logs.
+ele sobe só com slash commands (sombras e Central funcionando) e avisa nos logs.
+Na inicialização o log diz se subiu com intents completas ou em modo reduzido,
+e cada comando de prefixo reconhecido gera um log discreto (comando e servidor,
+sem conteúdo da mensagem) para diagnóstico no Railway.
 
 ### Segurança em servidor de terceiros (sem Administrador)
 
@@ -110,7 +119,7 @@ src/
   index.js          inicialização, login e registro de slash commands
   commands.js       definição dos slash commands
   handlers.js       comandos e botões
-  embeds.js         visual (embeds escuros roxo/preto)
+  embeds.js         visual da Central e das sombras (carmesim/preto)
   logic.js          lógica pura: sorteio, stats, decaimento, cuidados, moedas
   db.js             PostgreSQL (DATABASE_URL) ou JSON local
   config.js         variáveis de ambiente

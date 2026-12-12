@@ -7,7 +7,7 @@ const { createCentralService } = require('../services/central');
 const embeds = require('./embeds');
 
 // DMs são ignoradas em silêncio (documentado no README): o Igris serve ao servidor.
-function createPrefixHandler({ store, config, rng = Math.random, apagarAposMs = 5000 }) {
+function createPrefixHandler({ store, config, rng = Math.random, apagarAposMs = 5000, logger = console }) {
   const central = createCentralService(store);
 
   async function handleMessage(message) {
@@ -17,6 +17,10 @@ function createPrefixHandler({ store, config, rng = Math.random, apagarAposMs = 
     if (!parsed) return false;
     const comando = porNome.get(parsed.comando);
     if (!comando) return false;
+    // Diagnóstico sem conteúdo nem dados pessoais: só comando e servidor.
+    if (logger && typeof logger.log === 'function') {
+      logger.log(`⌨️ Comando de prefixo reconhecido: ${config.prefixo}${comando.nome} (servidor ${message.guild.id})`);
+    }
 
     const autoridade = isAuthority(message.member, config);
     const status = await central.getStatus(message.guild.id);

@@ -71,6 +71,8 @@ async function main() {
   const { fallback } = await loginComFallback(criarClient, config.token);
   if (fallback) {
     console.log('ℹ️ Modo reduzido: slash commands ativos; prefixo aguardando a Message Content Intent.');
+  } else {
+    console.log(`✅ Intents completas ativas: slash commands e prefixo ${config.prefixo} habilitados.`);
   }
 }
 

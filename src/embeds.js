@@ -3,22 +3,48 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { speciesById, rarityById } = require('./data/species');
 const { calcStats, xpProgress, rankForLevel, barra, CARE_ACTIONS } = require('./logic');
+const { FRASE, COR_PRETO } = require('./identity');
+const { ROTULOS } = require('./services/central');
 
 const COR_PADRAO = 0x8b0000; // vermelho-carmesim da Central
 
-function embedPainel() {
+function embedPainel(config = {}, status = 'ligada') {
+  const prefixo = config.prefixo || '!';
   return new EmbedBuilder()
-    .setColor(COR_PADRAO)
-    .setTitle('⚔️ Igris — Sombras da Central')
-    .setDescription('Cada pessoa pode ter **uma** sombra. Invoque, cuide dela todos os dias e prepare-se para o PvP.');
+    .setColor(status === 'desligada' ? COR_PRETO : COR_PADRAO)
+    .setTitle('⚔️ IGRIS — Central de Comando')
+    .setDescription(
+      `*“${FRASE}”*\n\n`
+      + 'Cavaleiro das Sombras a serviço desta Central. '
+      + 'Cada pessoa pode ter **uma** sombra: invoque, cuide dela todos os dias e prepare-se para o PvP.',
+    )
+    .addFields(
+      { name: 'Sistema', value: ROTULOS[status] || ROTULOS.ligada, inline: true },
+      { name: 'Prefixo', value: `\`${prefixo}\``, inline: true },
+      { name: 'Central', value: '`/igris`', inline: true },
+      {
+        name: 'Controle da Central',
+        value: 'Botões de status visíveis para todos; somente o proprietário e Developers podem alterá-los.',
+      },
+    )
+    .setFooter({ text: 'Central de Comando · Igris' });
 }
 
 function botoesPainel() {
-  return new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId('painel:invocar').setLabel('Invocar sombra').setEmoji('🖤').setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId('painel:minha').setLabel('Minha sombra').setEmoji('🌑').setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId('painel:ranking').setLabel('Ranking').setEmoji('🏆').setStyle(ButtonStyle.Secondary),
+  const principal = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId('central:minha').setLabel('Minha sombra').setEmoji('🖤').setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId('central:invocar').setLabel('Invocar sombra').setEmoji('⚔️').setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId('central:ajuda').setLabel('Ajuda').setEmoji('📜').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId('central:perfil').setLabel('Meu perfil').setEmoji('👤').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId('central:ranking').setLabel('Ranking').setEmoji('🏆').setStyle(ButtonStyle.Secondary),
   );
+  const controle = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId('central:status:ligada').setLabel('Ligada').setEmoji('🟢').setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId('central:status:manutencao').setLabel('Manutenção').setEmoji('🟡').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId('central:status:desligada').setLabel('Desligada').setEmoji('🔴').setStyle(ButtonStyle.Danger),
+    new ButtonBuilder().setCustomId('central:status:reativada').setLabel('Reativada').setEmoji('♻️').setStyle(ButtonStyle.Primary),
+  );
+  return [principal, controle];
 }
 
 function embedSuspense() {
