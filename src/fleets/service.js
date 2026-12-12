@@ -680,11 +680,11 @@ function embedPainelFrotas(
 // para a fonte proporcional do Discord e bem abaixo do limite de 80
 // caracteres do label.
 const PREENCHIMENTO_BOTAO = {
-  PURIN: 4,       // 4 de cada lado (nome curto, par com BLOODLINES)
-  BLOODLINES: 1,  // nome mais longo: só um respiro
-  DELTA: 4,       // par com SOL, mesma largura da linha de cima
-  SOL: 5,         // nome mais curto de todos: mais preenchimento
-  CARMESIM: 2,    // sozinho na linha, largo como os botões de cima
+  PURIN: 2,       // nome curto, par com BLOODLINES
+  BLOODLINES: 0,  // nome mais longo: sem preenchimento
+  DELTA: 2,       // par com SOL
+  SOL: 3,         // nome mais curto de todos: mais preenchimento
+  CARMESIM: 1,    // sozinho na linha, largo como os botões de cima
 };
 const ESPACO_INVISIVEL = '\u2800';
 

@@ -44,8 +44,8 @@ test('botões de frota: visual clean, três linhas 2+2+1, todos cinza', () => {
   const preenchidos = linhas.flat().map((botao) => botao.label);
   assert.ok(preenchidos.every((label) => label.length <= 80));
   assert.ok(preenchidos[0].includes('PURIN') && preenchidos[0].length > 'PURIN'.length);
-  assert.ok(preenchidos[3].includes('SOL') && preenchidos[3].length > preenchidos[1].length);
-  assert.ok(preenchidos.every((label) => label.startsWith('\u2800') && label.endsWith('\u2800')));
+  assert.ok(preenchidos[3].includes('SOL') && preenchidos[3].length > 'SOL'.length);
+  assert.ok(preenchidos.filter((_, i) => i !== 1).every((label) => label.startsWith('\u2800') && label.endsWith('\u2800')));
 });
 
 test('emojis personalizados: ID puro, código estático e código animado', () => {
