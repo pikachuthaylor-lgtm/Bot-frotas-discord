@@ -249,7 +249,7 @@ test('escolha pelo painel fixo: confirmação ephemeral, painel só muda contage
   assert.equal(mensagem.edicoes.length, 1);
   assert.match(descricao(mensagem.payload), /PURIN[\s\S]*\*\*1\*\* membro/);
   assert.match(descricao(mensagem.payload), /Total[\s\S]*\*\*1\*\* membro/);
-  const botoes = mensagem.payload.components.map((l) => l.toJSON().components.map((b) => b.label));
+  const botoes = mensagem.payload.components.map((l) => l.toJSON().components.map((b) => b.label.replace(/\u2800/g, '')));
   assert.deepEqual(botoes, [['PURIN', 'BLOODLINES'], ['DELTA', 'SOL'], ['CARMESIM']]);
 });
 

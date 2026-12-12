@@ -102,7 +102,9 @@ escolha **permanente**.
 - **Botões das frotas (visual clean):** todos cinza (Secondary), dois por
   linha (**2+2+1** — PURIN/BLOODLINES, DELTA/SOL, CARMESIM), sem cores
   brigando com o dourado do painel. O VØID testou botões coloridos um por
-  linha, não gostou e escolheu esse visual clean equilibrado.
+  linha, não gostou e escolheu esse visual clean equilibrado. Como o
+  Discord não estica botão, os labels são preenchidos com espaços
+  invisíveis (U+2800) para os pares ficarem largos e do mesmo tamanho.
 - **Emojis personalizados das frotas (opcional):** defina
   `FLEET_EMOJI_PURIN`, `FLEET_EMOJI_BLOODLINES`, `FLEET_EMOJI_DELTA`,
   `FLEET_EMOJI_SOL` e/ou `FLEET_EMOJI_CARMESIM` com o ID numérico puro do

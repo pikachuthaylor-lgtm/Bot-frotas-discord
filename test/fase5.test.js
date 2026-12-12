@@ -174,7 +174,7 @@ test('/frotas: painel clean dois por linha (2+2+1) e contagens; Central tem botÃ
   const payload = painel.respostas[0].payload;
   assert.equal(payload.ephemeral, true);
   const botoes = linhas(payload);
-  assert.deepEqual(botoes.map((l) => l.map((b) => b.label)), [
+  assert.deepEqual(botoes.map((l) => l.map((b) => b.label.replace(/\u2800/g, ''))), [
     ['PURIN', 'BLOODLINES'], ['DELTA', 'SOL'], ['CARMESIM'],
   ]);
   assert.match(JSON.stringify(payload.embeds[0].toJSON().fields), /DELTA/);

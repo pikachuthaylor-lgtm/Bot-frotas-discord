@@ -169,3 +169,8 @@ Bot Discord Igris, Cavaleiro das Sombras de Solo Leveling. Node.js, discord.js, 
   regra, permissão ou banco foi alterado: só o visual dos botões.
 - Para o painel já publicado pegar o visual novo, republicar com
   /painel-frotas no canal de frotas (o antigo pode ser apagado à mão).
+- Ajuste de largura (print do VØID): os botões clean ficaram cada um do
+  tamanho do nome, diferente da prévia Clean 2 (largos e iguais). Como o
+  Discord não estica botão, os labels ganharam preenchimento invisível
+  U+2800 dos dois lados (nomes curtos ganham mais), igualando a largura
+  visual dos pares e deixando o CARMESIM largo como os de cima.

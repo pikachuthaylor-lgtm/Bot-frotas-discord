@@ -672,15 +672,37 @@ function embedPainelFrotas(
   return embed;
 }
 
+// O Discord não estica botão: cada um fica do tamanho do label. Para os
+// pares ficarem largos e do mesmo tamanho (como na prévia Clean 2 que o
+// VØID escolheu), o label é preenchido dos dois lados com U+2800
+// (BRAILLE PATTERN BLANK), um espaço invisível que o Discord não corta
+// das pontas. Nomes curtos ganham mais preenchimento; contagens pensadas
+// para a fonte proporcional do Discord e bem abaixo do limite de 80
+// caracteres do label.
+const PREENCHIMENTO_BOTAO = {
+  PURIN: 4,       // 4 de cada lado (nome curto, par com BLOODLINES)
+  BLOODLINES: 1,  // nome mais longo: só um respiro
+  DELTA: 4,       // par com SOL, mesma largura da linha de cima
+  SOL: 5,         // nome mais curto de todos: mais preenchimento
+  CARMESIM: 2,    // sozinho na linha, largo como os botões de cima
+};
+const ESPACO_INVISIVEL = '\u2800';
+
+function labelBotaoFrota(frota) {
+  const lado = ESPACO_INVISIVEL.repeat(PREENCHIMENTO_BOTAO[frota.id] || 0);
+  return `${lado}${frota.nome}${lado}`;
+}
+
 function botoesFrotas(config = null) {
   // Visual clean escolhido pelo VØID: botões cinza elegantes, dois por
-  // linha (2+2+1), sem cores brigando com o dourado do painel.
+  // linha (2+2+1), sem cores brigando com o dourado do painel, com
+  // labels preenchidos para larguras iguais (ver PREENCHIMENTO_BOTAO).
   const linhas = [];
   for (let i = 0; i < FROTAS.length; i += 2) {
     linhas.push(new ActionRowBuilder().addComponents(
       FROTAS.slice(i, i + 2).map((f) => new ButtonBuilder()
         .setCustomId(`frota:escolher:${f.id}`)
-        .setLabel(f.nome)
+        .setLabel(labelBotaoFrota(f))
         .setEmoji(emojiBotaoDaFrota(f, config))
         .setStyle(ButtonStyle.Secondary)),
     ));
@@ -766,6 +788,8 @@ module.exports = {
   createPendentesFrota,
   embedPainelFrotas,
   botoesFrotas,
+  labelBotaoFrota,
+  PREENCHIMENTO_BOTAO,
   embedConfirmacaoFrota,
   embedSucessoFrota,
   botoesConfirmacaoFrota,
