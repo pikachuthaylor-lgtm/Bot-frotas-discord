@@ -174,3 +174,23 @@ Bot Discord Igris, Cavaleiro das Sombras de Solo Leveling. Node.js, discord.js, 
   Discord não estica botão, os labels ganharam preenchimento invisível
   U+2800 dos dois lados (nomes curtos ganham mais), igualando a largura
   visual dos pares e deixando o CARMESIM largo como os de cima.
+
+## Atualização 2026-12-12 — log de frotas no estilo do bot antigo
+- VØID mandou print do log do bot antigo (canal registro-frotas) e
+  corrigiu: não é para ser igualzinho, é para ser mais nesse estilo
+  (vermelho/preto, Central Carmesim, registro oficial) com a nossa
+  identidade. Ele mandou a foto original da arte CENTRAL CARMESIM
+  (assets/central-carmesim-log.jpg, 977x1000), embutida em base64 em
+  src/assets/central-log.js (mesmo padrão do banner), anexada como
+  attachment://central-carmesim-log.jpg — sem depender de arquivo solto
+  em runtime.
+- Entrada: mensagem menciona só o membro (@membro, allowedMentions
+  users:[id], nunca everyone); embed carmesim com autor
+  "IGRIS · CENTRAL CARMESIM", título "⚔️ Entrada registrada", campos
+  MEMBRO (username, fallback menção) e FROTA (🔴 + nome), descrição
+  "✅ Entrada realizada com sucesso." + lema da frota, imagem grande e
+  rodapé "REGISTRO OFICIAL | DD/MM/AAAA HH:MM · Dinastia Carmesim"
+  (America/Sao_Paulo).
+- Reset: mesmo padrão visual, título "♻️ Reset de frota" e texto
+  próprio, para não confundir com entrada. Falha de log continua nunca
+  desfazendo escolha/reset. Nenhuma regra de escolha/reset foi alterada.

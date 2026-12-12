@@ -1,6 +1,7 @@
 'use strict';
 
 const { BANNER_BASE64 } = require('./assets/banner');
+const { CENTRAL_LOG_BASE64 } = require('./assets/central-log');
 
 // Identidade do Igris: personalidade formal e leal.
 // Visual escolhido pelo VØID (2026-12-12): "Estilo 3, anime limpo
@@ -23,6 +24,17 @@ const BANNER_URL = `attachment://${BANNER_NOME}`;
 
 function arquivoBanner() {
   return { attachment: Buffer.from(BANNER_BASE64, 'base64'), name: BANNER_NOME };
+}
+
+// Arte CENTRAL CARMESIM do log de entrada nas frotas, no estilo do log
+// do bot antigo com a nossa identidade (foto original do VØID, embutida
+// em src/assets/central-log.js). Imagem grande do embed de registro, via
+// attachment://.
+const CENTRAL_LOG_NOME = 'central-carmesim-log.jpg';
+const CENTRAL_LOG_URL = `attachment://${CENTRAL_LOG_NOME}`;
+
+function arquivoCentralLog() {
+  return { attachment: Buffer.from(CENTRAL_LOG_BASE64, 'base64'), name: CENTRAL_LOG_NOME };
 }
 
 // Autoridade = dono do servidor OU cargo Developer. Aceita member do
@@ -49,5 +61,6 @@ function tratamento(member, config) {
 module.exports = {
   FRASE, COR, COR_DOURADO, COR_CARMESIM, COR_PRETO, RODAPE,
   BANNER_NOME, BANNER_URL, arquivoBanner,
+  CENTRAL_LOG_NOME, CENTRAL_LOG_URL, arquivoCentralLog,
   isAuthority, tratamento,
 };

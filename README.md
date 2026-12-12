@@ -128,9 +128,17 @@ escolha **permanente**.
   cargo é mexido, e o membro recebe o motivo em mensagem só para ele.
 - Ordem segura: checagens → atribuir cargo → salvar no banco → log. Se
   salvar falhar, o cargo atribuído é removido (rollback).
-- Cada escolha é registrada no canal `FLEET_LOG_CHANNEL_ID` (embed com
-  membro, frota e data, sem pingar ninguém). Se o canal estiver
-  inacessível, a escolha continua válida e o aviso vai para os logs do bot.
+- Cada escolha é registrada no canal `FLEET_LOG_CHANNEL_ID` no estilo do
+  log do bot antigo, com a nossa identidade (vermelho/preto, Central
+  Carmesim): a mensagem menciona só o membro, e o embed carmesim traz
+  topo "IGRIS · CENTRAL CARMESIM", título "⚔️ Entrada registrada",
+  campos **MEMBRO** (username) e **FROTA** (🔴 + nome), linha de sucesso
+  com o lema da frota, a arte grande CENTRAL CARMESIM (foto original do
+  VØID, embutida em base64 em `src/assets/central-log.js`) e rodapé
+  "REGISTRO OFICIAL | DD/MM/AAAA HH:MM · Dinastia Carmesim" no horário de
+  São Paulo. O reset é logado no mesmo padrão visual, com título
+  "♻️ Reset de frota". Se o canal estiver inacessível, a escolha continua
+  válida e o aviso vai para os logs do bot.
 - `/painel-frotas` — só dono/Developer: publica o **painel fixo oficial**
   no canal atual e salva a referência (servidor/canal/mensagem) no banco
   (`igris_fleet_panels`). As contagens por frota e o total geral se

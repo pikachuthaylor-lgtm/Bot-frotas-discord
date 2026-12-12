@@ -229,8 +229,9 @@ test('sucesso: atribui cargo existente, salva, loga; segunda escolha recusada', 
   assert.equal(member.roles.cache.has('role-CARMESIM'), true);
   assert.equal((await store.getFleet(config.guildId, 'user1')).fleet, 'CARMESIM');
   assert.equal(guild._logs.length, 1);
-  assert.match(guild._logs[0].embeds[0].toJSON().description, /CARMESIM/);
-  assert.deepEqual(guild._logs[0].allowedMentions, { parse: [] });
+  assert.match(JSON.stringify(guild._logs[0].embeds[0].toJSON().fields), /CARMESIM/);
+  assert.equal(guild._logs[0].content, '<@user1>');
+  assert.deepEqual(guild._logs[0].allowedMentions, { users: ['user1'] });
 
   // Permanente: clicar em outra frota só avisa, não troca nada.
   const troca = fakeInteraction(guild, member, { customId: 'frota:escolher:SOL' });
@@ -412,7 +413,7 @@ test('/frota-resetar: só autoridade; sucesso remove cargo+registro e libera nov
   assert.match(confirmar.respostas[0].payload.content, /resetada/);
   assert.equal(await store.getFleet(config.guildId, 'user1'), null);
   assert.equal(comum.roles.cache.has('role-DELTA'), false);
-  assert.ok(guild._logs.some((l) => /resetada/.test(l.embeds[0].toJSON().title)));
+  assert.ok(guild._logs.some((l) => /Reset de frota/.test(l.embeds[0].toJSON().title)));
 
   const deNovo = await frotas.escolherFrota({
     guild, member: comum, frotaId: 'SOL', config, store, logger: loggerSilencioso,

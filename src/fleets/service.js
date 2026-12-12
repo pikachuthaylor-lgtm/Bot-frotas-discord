@@ -2,7 +2,10 @@
 
 const crypto = require('crypto');
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
-const { COR_DOURADO, COR_CARMESIM, RODAPE, BANNER_URL, arquivoBanner } = require('../identity');
+const {
+  COR_DOURADO, COR_CARMESIM, RODAPE, BANNER_URL, arquivoBanner,
+  CENTRAL_LOG_URL, arquivoCentralLog,
+} = require('../identity');
 const { botPode, PERMS_ENVIAR_EMBED } = require('../prefix/permissions');
 const { FleetJaExisteError } = require('../db');
 
@@ -363,9 +366,9 @@ async function escolherFrota({
   await atualizarPainelFixo({ guild, config, store, logger });
   await registrarLogFrota({
     guild, config, logger,
-    titulo: '🏴 Nova escolha de frota',
-    descricao: `<@${member.id}> escolheu a frota **${frota.emoji} ${frota.nome}** (escolha permanente).`,
-    frota,
+    membroId: member.id,
+    embed: embedLogEntradaFrota({ member, frota, agora }),
+    files: [arquivoCentralLog()],
   });
 
   return { ok: true, frota, cargo, registro };
@@ -377,6 +380,7 @@ async function escolherFrota({
 // Se não puder remover cargo, o registro NÃO é apagado.
 async function resetarFrota({
   guild, member, userId, config, store, botId = null, logger = console, autorNome = null,
+  agora = Date.now(),
 }) {
   const alvoId = userId || (member && member.id);
   const registro = await store.getFleet(guild.id, alvoId);
@@ -436,11 +440,11 @@ async function resetarFrota({
   const frotaAnterior = registro ? frotaValida(registro.fleet) : null;
   await registrarLogFrota({
     guild, config, logger,
-    titulo: '♻️ Frota resetada por Developer',
-    descricao: `<@${alvoId}> teve a frota resetada`
-      + `${frotaAnterior ? ` (era **${frotaAnterior.emoji} ${frotaAnterior.nome}**)` : ''}`
-      + `${autorNome ? ` por **${autorNome}**` : ''}. Já pode escolher uma nova frota.`,
-    frota: frotaAnterior,
+    membroId: alvoId,
+    embed: embedLogResetFrota({
+      member, userId: alvoId, frota: frotaAnterior, autorNome, agora,
+    }),
+    files: [arquivoCentralLog()],
   });
 
   await atualizarPainelFixo({ guild, config, store, logger });
@@ -553,8 +557,72 @@ async function atualizarPainelFixo({ guild, config, store, logger = console }) {
   }
 }
 
+// --- Log de entrada/reset no estilo do bot antigo (print do VØID) ---
+// Correção do VØID: não é cópia igualzinha do log antigo, é mais nesse
+// estilo (vermelho/preto, Central Carmesim, registro oficial) com a
+// nossa identidade. Canal registro-frotas: menção ao membro acima do
+// embed, barra carmesim, topo da Central, campos MEMBRO (username) e
+// FROTA (🔴 + nome), linha de sucesso com o lema da frota, arte grande
+// CENTRAL CARMESIM (foto original do VØID) e rodapé
+// "REGISTRO OFICIAL | DD/MM/AAAA HH:MM" no horário de São Paulo.
+// O reset usa o mesmo padrão visual, com título e texto próprios para
+// não confundir com entrada.
+
+function formatarDataRegistro(agora = Date.now()) {
+  const partes = new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+    day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date(agora));
+  const valor = (tipo) => partes.find((p) => p.type === tipo).value;
+  return `${valor('day')}/${valor('month')}/${valor('year')} ${valor('hour')}:${valor('minute')}`;
+}
+
+function nomeUsuarioDoMembro(member, userId = null) {
+  const username = member && member.user && member.user.username;
+  if (username) return username;
+  const id = userId || (member && member.id);
+  return id ? `<@${id}>` : 'membro desconhecido';
+}
+
+function embedLogFrotaBase({ member, userId = null, frota = null, agora = Date.now() }) {
+  return new EmbedBuilder()
+    .setColor(COR_CARMESIM)
+    .setAuthor({ name: 'IGRIS · CENTRAL CARMESIM' })
+    .addFields(
+      { name: 'MEMBRO', value: nomeUsuarioDoMembro(member, userId) },
+      { name: 'FROTA', value: frota ? `🔴 ${frota.nome}` : '🔴 —' },
+    )
+    .setImage(CENTRAL_LOG_URL)
+    .setFooter({ text: `REGISTRO OFICIAL | ${formatarDataRegistro(agora)} · Dinastia Carmesim` });
+}
+
+function embedLogEntradaFrota({ member, userId = null, frota, agora = Date.now() }) {
+  return embedLogFrotaBase({ member, userId, frota, agora })
+    .setTitle('⚔️ Entrada registrada')
+    .setDescription(
+      '✅ Entrada realizada com sucesso.'
+      + (frota && frota.lema ? `\n*${frota.lema}*` : ''),
+    );
+}
+
+function embedLogResetFrota({
+  member, userId = null, frota = null, autorNome = null, agora = Date.now(),
+}) {
+  return embedLogFrotaBase({ member, userId, frota, agora })
+    .setTitle('♻️ Reset de frota')
+    .setDescription(
+      '✅ Frota resetada por Developer'
+      + `${autorNome ? ` (**${autorNome}**)` : ''}. `
+      + 'O membro já pode escolher uma nova frota.',
+    );
+}
+
 // Log no canal das frotas. Falha de log NUNCA desfaz a escolha/reset.
-async function registrarLogFrota({ guild, config, titulo, descricao, frota = null, logger = console }) {
+// A mensagem menciona SÓ o membro do registro (nunca @everyone/@here).
+async function registrarLogFrota({
+  guild, config, embed, files = [], membroId = null, logger = console,
+}) {
   try {
     const canalId = config && config.fleetLogChannelId;
     if (!guild || !canalId) return false;
@@ -568,7 +636,7 @@ async function registrarLogFrota({ guild, config, titulo, descricao, frota = nul
       if (logger) logger.error(`⚠️ Canal de logs das frotas (${canalId}) inacessível; registro segue válido.`);
       return false;
     }
-    const permissao = botPode(canal, guild, PERMS_ENVIAR_EMBED);
+    const permissao = botPode(canal, guild, [...PERMS_ENVIAR_EMBED, 'AttachFiles']);
     if (!permissao.ok) {
       if (logger) {
         logger.error(`⚠️ Sem permissão no canal de logs das frotas (${permissao.faltando.join(', ')}); registro segue válido.`);
@@ -576,13 +644,10 @@ async function registrarLogFrota({ guild, config, titulo, descricao, frota = nul
       return false;
     }
     await canal.send({
-      embeds: [new EmbedBuilder()
-        .setColor(frota ? frota.cor : COR_DOURADO)
-        .setTitle(titulo)
-        .setDescription(descricao)
-        .setFooter({ text: frota ? `Frota ${frota.nome} · Dinastia Carmesim` : RODAPE })
-        .setTimestamp()],
-      allowedMentions: { parse: [] },
+      content: membroId ? `<@${membroId}>` : undefined,
+      embeds: [embed],
+      files,
+      allowedMentions: membroId ? { users: [membroId] } : { parse: [] },
     });
     return true;
   } catch (err) {
@@ -785,6 +850,9 @@ module.exports = {
   publicarPainelFixo,
   atualizarPainelFixo,
   registrarLogFrota,
+  embedLogEntradaFrota,
+  embedLogResetFrota,
+  formatarDataRegistro,
   createPendentesFrota,
   embedPainelFrotas,
   botoesFrotas,
