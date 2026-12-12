@@ -18,8 +18,8 @@ function embedApresentacao(config, status) {
     )
     .addFields(
       { name: 'Sistema', value: ROTULOS[status] || ROTULOS.ligada, inline: true },
-      { name: 'Prefixo', value: `\`${config.prefixo}\``, inline: true },
-      { name: 'Ordens disponíveis', value: `\`${config.prefixo}ajuda\``, inline: true },
+      { name: 'Comandos', value: '`/` (slash)', inline: true },
+      { name: 'Ordens disponíveis', value: '`/ajuda`', inline: true },
     );
 }
 
@@ -47,9 +47,9 @@ function embedAnalise(nome, rng) {
     .setFooter({ text: 'Análise humorística da Central · sem valor militar oficial' });
 }
 
-function embedAjuda(grupos, prefixo) {
+function embedAjuda(grupos) {
   const embed = base('📜 Ordens da Central — Ajuda')
-    .setDescription(`Comandos de prefixo usam \`${prefixo}\`. Comandos com \`/\` são slash commands.`);
+    .setDescription('Todas as ordens da Central são slash commands: digite `/` e escolha.');
   for (const [categoria, comandos] of Object.entries(grupos)) {
     if (!comandos.length) continue;
     embed.addFields({

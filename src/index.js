@@ -23,9 +23,10 @@ async function main() {
     ? '🗄️ Banco: PostgreSQL (DATABASE_URL)'
     : '🗄️ Banco: arquivo JSON local (defina DATABASE_URL para usar PostgreSQL)');
 
-  // Cooldowns e confirmações de moderação compartilhados entre prefixo e
-  // slash: o mesmo usuário não fura o cooldown alternando o caminho, e o
-  // botão de confirmação do !apagar é tratado pelo handler de interações.
+  // Cooldowns e confirmações de moderação compartilhados entre slash e o
+  // prefixo legado (desligado por padrão): o mesmo usuário não fura o
+  // cooldown alternando o caminho, e o botão de confirmação do /apagar é
+  // tratado pelo handler de interações.
   const cooldowns = createCooldowns();
   const pendentesApagar = createPendentesApagar();
   const handlers = createHandlers({ store, config, cooldowns, pendentesApagar });
@@ -64,22 +65,30 @@ async function main() {
       }
     });
 
-    client.on(Events.MessageCreate, async (message) => {
-      try {
-        await prefixo.handleMessage(message);
-      } catch (err) {
-        console.error('Erro num comando de prefixo:', err);
-      }
-    });
+    // Slash-only por padrão: sem listener de mensagens, o Igris nem lê o
+    // conteúdo do chat. O prefixo legado só escuta com PREFIX_ENABLED=true.
+    if (config.prefixEnabled) {
+      client.on(Events.MessageCreate, async (message) => {
+        try {
+          await prefixo.handleMessage(message);
+        } catch (err) {
+          console.error('Erro num comando de prefixo:', err);
+        }
+      });
+    }
 
     return client;
   }
 
-  const { fallback } = await loginComFallback(criarClient, config.token);
+  const { fallback } = await loginComFallback(criarClient, config.token, console, {
+    prefixEnabled: config.prefixEnabled,
+  });
   if (fallback) {
-    console.log('ℹ️ Modo reduzido: slash commands ativos; prefixo aguardando a Message Content Intent.');
+    console.log('ℹ️ Modo reduzido: slash commands ativos (só Guilds).');
+  } else if (config.prefixEnabled) {
+    console.log(`✅ Intents completas ativas: slash commands e prefixo legado ${config.prefixo} habilitados.`);
   } else {
-    console.log(`✅ Intents completas ativas: slash commands e prefixo ${config.prefixo} habilitados.`);
+    console.log('✅ Slash commands ativos (todos os comandos com /; prefixo desligado).');
   }
 }
 

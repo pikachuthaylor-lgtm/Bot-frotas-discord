@@ -5,10 +5,10 @@ const logic = require('./logic');
 const { speciesById } = require('./data/species');
 const embeds = require('./embeds');
 const prefixEmbeds = require('./prefix/embeds');
-const { gruposAjuda } = require('./prefix/commands');
+const { gruposAjuda } = require('./commands');
 const { createCentralService, normalizarAcao } = require('./services/central');
 const { isAuthority } = require('./identity');
-const { botPode, PERMS_ENVIAR_EMBED } = require('./prefix/permissions');
+const { botPode, PERMS_ENVIAR_EMBED, neutralizarMencoes } = require('./prefix/permissions');
 const { PetJaExisteError } = require('./db');
 const { createCooldowns } = require('./fun/cooldown');
 const { createFunService } = require('./fun/service');
@@ -106,7 +106,7 @@ function createHandlers({
 
   async function ajuda(interaction) {
     return interaction.reply({
-      embeds: [prefixEmbeds.embedAjuda(gruposAjuda(config), config.prefixo)],
+      embeds: [prefixEmbeds.embedAjuda(gruposAjuda())],
       ephemeral: true,
       allowedMentions: { parse: [] },
     });
@@ -176,7 +176,7 @@ function createHandlers({
     });
   }
 
-  async function alterarCentral(interaction, acaoBruta) {
+  async function alterarCentral(interaction, acaoBruta, { atualizarPainel = true } = {}) {
     const acao = normalizarAcao(acaoBruta);
     if (!acao) {
       return interaction.reply({ content: '⚔️ Ordem de status inválida, soldado.', ephemeral: true });
@@ -194,6 +194,14 @@ function createHandlers({
     }
     try {
       const resultado = await central.setAcao(interaction.guildId, acao);
+      if (!atualizarPainel) {
+        // /central status: confirmação ephemeral, sem poluir o canal.
+        return interaction.reply({
+          embeds: [prefixEmbeds.embedCentral(resultado)],
+          ephemeral: true,
+          allowedMentions: { parse: [] },
+        });
+      }
       return painelCentral(interaction, {
         atualizar: true,
         aviso: `${resultado.titulo} — ${resultado.texto}`,
@@ -207,6 +215,78 @@ function createHandlers({
       if (interaction.deferred || interaction.replied) return interaction.followUp(payload);
       return interaction.reply(payload);
     }
+  }
+
+  // /igris sem membro abre a Central; com membro, análise humorística
+  // (mesma do antigo !igris @membro).
+  async function igrisSlash(interaction) {
+    const alvo = alvoDaInteracao(interaction);
+    if (!alvo) return painelCentral(interaction);
+    return interaction.reply({
+      embeds: [prefixEmbeds.embedAnalise(alvo.nome, rng)],
+      allowedMentions: { parse: [] },
+    });
+  }
+
+  // /anunciar texto [canal] — só autoridade, sem pingar o servidor.
+  async function anunciarSlash(interaction) {
+    if (!isAuthority(interaction.member, config)) {
+      return interaction.reply({ embeds: [prefixEmbeds.embedRecusa()], ephemeral: true });
+    }
+    const opcoes = interaction.options || {};
+    const textoBruto = typeof opcoes.getString === 'function' ? opcoes.getString('texto') : null;
+    const texto = String(textoBruto || '').trim();
+    if (!texto) {
+      return interaction.reply({
+        content: '⚔️ Uso: `/anunciar texto [canal]`, meu senhor.',
+        ephemeral: true, allowedMentions: { parse: [] },
+      });
+    }
+    let canal = interaction.channel;
+    if (typeof opcoes.getChannel === 'function') {
+      try { canal = opcoes.getChannel('canal') || canal; } catch { canal = interaction.channel; }
+    }
+    if (!canal || typeof canal.send !== 'function'
+      || (canal.guildId && canal.guildId !== interaction.guildId)) {
+      return interaction.reply({
+        content: '⚔️ Canal inválido, meu senhor. Nenhuma ação foi executada.',
+        ephemeral: true, allowedMentions: { parse: [] },
+      });
+    }
+    const permissao = botPode(canal, interaction.guild, PERMS_ENVIAR_EMBED);
+    if (!permissao.ok) {
+      return interaction.reply({
+        content: '⚔️ Perdão, meu senhor. Não tenho permissão para publicar nesse canal (faltando: '
+          + permissao.faltando.join(', ') + '). Nenhuma ação foi executada.',
+        ephemeral: true, allowedMentions: { parse: [] },
+      });
+    }
+    try {
+      await canal.send({
+        embeds: [prefixEmbeds.embedAnuncio(
+          neutralizarMencoes(texto),
+          nomeDoMembro(interaction.member, interaction.user.username),
+        )],
+        allowedMentions: { parse: [] },
+      });
+    } catch (err) {
+      logger.error('Erro ao publicar anúncio:', err && err.message);
+      return interaction.reply({
+        content: '⚔️ A Central encontrou uma falha ao publicar o comunicado. Nada foi confirmado; tente novamente.',
+        ephemeral: true, allowedMentions: { parse: [] },
+      });
+    }
+    return interaction.reply({
+      content: '✅ Comunicado publicado, meu senhor.',
+      ephemeral: true, allowedMentions: { parse: [] },
+    });
+  }
+
+  // /central status — mesma regra dos botões, confirmação ephemeral.
+  async function centralSlash(interaction) {
+    const opcoes = interaction.options || {};
+    const status = typeof opcoes.getString === 'function' ? opcoes.getString('status') : null;
+    return alterarCentral(interaction, status, { atualizarPainel: false });
   }
 
   async function cuidar(interaction, acaoId) {
@@ -457,7 +537,7 @@ function createHandlers({
     }
 
     if (interaction.isChatInputCommand()) {
-      if (interaction.commandName === 'igris') return painelCentral(interaction);
+      if (interaction.commandName === 'igris') return igrisSlash(interaction);
       if (interaction.commandName === 'ajuda') return ajuda(interaction);
       if (interaction.commandName === 'userinfo') return userinfo(interaction);
       if (interaction.commandName === 'invocar') return invocar(interaction);
@@ -468,6 +548,8 @@ function createHandlers({
       if (['bomdia', 'boatarde', 'boanoite'].includes(interaction.commandName)) {
         return saudacaoSlash(interaction, interaction.commandName);
       }
+      if (interaction.commandName === 'anunciar') return anunciarSlash(interaction);
+      if (interaction.commandName === 'central') return centralSlash(interaction);
       if (interaction.commandName === 'apagar') return apagarSlash(interaction);
       return undefined;
     }
@@ -499,7 +581,7 @@ function createHandlers({
     return undefined;
   }
 
-  return { handleInteraction, invocar, mostrarCartao, ranking, cuidar, painelCentral, ajuda, userinfo, alterarCentral, central };
+  return { handleInteraction, invocar, mostrarCartao, ranking, cuidar, painelCentral, ajuda, userinfo, alterarCentral, igrisSlash, anunciarSlash, centralSlash, central };
 }
 
 module.exports = { createHandlers, formatarTempo };

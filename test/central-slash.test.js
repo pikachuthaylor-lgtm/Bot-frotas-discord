@@ -91,10 +91,11 @@ function botoesDoPainel(payload) {
   return payload.components.flatMap((linha) => linha.toJSON().components);
 }
 
-test('slash registrados: /igris, /ajuda, /userinfo [membro] e sombras', () => {
+test('slash registrados: todos os comandos com / (igris, ajuda, anunciar, central, sombras...)', () => {
   const nomes = commands.map((c) => c.name);
   assert.deepEqual(nomes, [
-    'igris', 'ajuda', 'userinfo', 'invocar', 'minha-sombra', 'ranking-sombras',
+    'igris', 'ajuda', 'userinfo', 'anunciar', 'central',
+    'invocar', 'minha-sombra', 'ranking-sombras',
     'zoar', 'julgar', 'bomdia', 'boatarde', 'boanoite', 'apagar',
   ]);
   const userinfo = commands.find((c) => c.name === 'userinfo');
@@ -103,13 +104,14 @@ test('slash registrados: /igris, /ajuda, /userinfo [membro] e sombras', () => {
   assert.equal(userinfo.options[0].required, false);
   assert.deepEqual(slashMeta.map((s) => s.nome), nomes);
 
-  const usos = Object.values(gruposAjuda(config)).flat().map((c) => c.uso);
-  for (const esperado of ['/igris', '/ajuda', '/userinfo [membro]', '!igris [@membro]', '!ajuda']) {
+  const usos = Object.values(gruposAjuda()).flat().map((c) => c.uso);
+  for (const esperado of ['/igris [membro]', '/ajuda', '/userinfo [membro]', '/anunciar texto [canal]', '/central status']) {
     assert.ok(usos.includes(esperado), esperado);
   }
+  assert.ok(usos.every((u) => u.startsWith('/')), 'ajuda só anuncia slash');
 });
 
-test('/igris abre Central com frase, status, prefixo e botões', async (t) => {
+test('/igris abre Central com frase, status, comandos slash e botões', async (t) => {
   const store = await storeTemporaria(t);
   await createCentralService(store).setAcao(config.guildId, 'manutencao');
   const handlers = createHandlers({ store, config, suspenseMs: 0 });
@@ -124,7 +126,8 @@ test('/igris abre Central com frase, status, prefixo e botões', async (t) => {
   assert.match(embed.description, /Às suas ordens, meu senhor/);
   const campos = Object.fromEntries(embed.fields.map((f) => [f.name, f.value]));
   assert.match(campos.Sistema, /manutenção/i);
-  assert.equal(campos.Prefixo, '`!`');
+  assert.equal(campos.Comandos, '`/` (slash)');
+  assert.equal(campos.Prefixo, undefined);
 
   const botoes = botoesDoPainel(payload);
   const porId = Object.fromEntries(botoes.map((b) => [b.custom_id, b]));
@@ -239,11 +242,12 @@ test('controle da Central: sem permissão do bot, autoridade não altera status'
   assert.equal(await createCentralService(store).getStatus(config.guildId), 'ligada');
 });
 
-test('diagnóstico: prefixo reconhecido loga comando e servidor, sem conteúdo', async (t) => {
+test('diagnóstico: prefixo legado reativado loga comando e servidor, sem conteúdo', async (t) => {
   const store = await storeTemporaria(t);
   const logs = [];
   const handler = createPrefixHandler({
-    store, config, apagarAposMs: 0, logger: { log: (m) => logs.push(m) },
+    store, config: { ...config, prefixEnabled: true },
+    apagarAposMs: 0, logger: { log: (m) => logs.push(m) },
   });
   const enviados = [];
   const guild = { id: config.guildId, ownerId: 'dono1', members: { me: { id: 'bot1' }, cache: new Map() } };

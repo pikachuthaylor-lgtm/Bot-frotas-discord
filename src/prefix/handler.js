@@ -9,7 +9,8 @@ const { createCooldowns } = require('../fun/cooldown');
 const { createFunService } = require('../fun/service');
 const { createPendentesApagar } = require('../moderation/apagar');
 
-// DMs são ignoradas em silêncio (documentado no README): o Igris serve ao servidor.
+// Prefixo legado: DESLIGADO por padrão (decisão do VØID: tudo com slash).
+// Só executa com PREFIX_ENABLED=true. DMs são ignoradas em silêncio.
 function createPrefixHandler({
   store, config, rng = Math.random, apagarAposMs = 5000, logger = console,
   cooldowns = createCooldowns(), pendentesApagar = createPendentesApagar(),
@@ -19,6 +20,7 @@ function createPrefixHandler({
   const fun = createFunService({ config, cooldowns, rng, agora });
 
   async function handleMessage(message) {
+    if (!config.prefixEnabled) return false; // slash-only por padrão
     if (!message || !message.author || message.author.bot) return false;
     if (!message.guild) return false; // DM: silêncio
     const parsed = parseMessage(message.content, config.prefixo);

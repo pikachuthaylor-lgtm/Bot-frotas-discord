@@ -4,10 +4,10 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('
 const { COR } = require('../identity');
 const apagar = require('./apagar');
 
-// Fluxo compartilhado do apagar (prefixo e slash): valida tudo antes de
+// Fluxo compartilhado do apagar (slash é o caminho principal; o prefixo legado reusa): valida tudo antes de
 // qualquer exclusão e monta a confirmação em botões quando exigida.
 
-const USO_APAGAR = '⚔️ Uso: `!apagar @membro 20` ou `!apagar ALL 50` (1 a 100 mensagens, só neste canal).';
+const USO_APAGAR = '⚔️ Uso: `/apagar quantidade [membro] [tudo]` (1 a 100 mensagens, só neste canal).';
 
 // Retorna { ok: true, pedido } ou { ok: false, mensagem } — nada é
 // apagado aqui; só validação completa (pedido, quem chama, bot).

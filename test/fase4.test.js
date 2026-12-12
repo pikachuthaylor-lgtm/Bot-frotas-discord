@@ -351,10 +351,11 @@ test('slash novos registrados com choices e /apagar restrito', () => {
   assert.deepEqual(opcaoCategoria.choices.map((c) => c.value), content.CATEGORIAS_ZOACAO);
   const apagarCmd = commands.find((c) => c.name === 'apagar');
   assert.ok(apagarCmd.default_member_permissions, 'apagar restrito por permissão padrão');
-  const usos = Object.values(gruposAjuda(config)).flat().map((c) => c.uso);
-  for (const esperado of ['!zoar @membro categoria', '!julgar @membro', '!bomdia', '!apagar @membro N | !apagar ALL N', '/zoar membro categoria', '/apagar quantidade [membro] [tudo]']) {
+  const usos = Object.values(gruposAjuda()).flat().map((c) => c.uso);
+  for (const esperado of ['/zoar membro categoria', '/julgar membro', '/bomdia', '/apagar quantidade [membro] [tudo]']) {
     assert.ok(usos.includes(esperado), esperado);
   }
+  assert.ok(usos.every((u) => u.startsWith('/')), 'ajuda só anuncia slash');
 });
 
 test('slash /zoar romance, /julgar e /bomdia respondem com embed', async (t) => {
@@ -454,10 +455,11 @@ function fakeMessage({ content: texto, autoridade = false, manage = false, canal
   return { message, enviadas };
 }
 
-test('prefixo !zoar romance, !julgar, !boanoite e uso inválido', async (t) => {
+test('prefixo legado reativado: !zoar romance, !julgar, !boanoite e uso inválido', async (t) => {
   const store = await storeTemporaria(t);
   const handler = createPrefixHandler({
-    store, config, rng: () => 0, apagarAposMs: 0, logger: { log() {} },
+    store, config: { ...config, prefixEnabled: true },
+    rng: () => 0, apagarAposMs: 0, logger: { log() {} },
   });
 
   const zoar = fakeMessage({ content: '!zoar <@42> romance' });
@@ -479,11 +481,12 @@ test('prefixo !zoar romance, !julgar, !boanoite e uso inválido', async (t) => {
   assert.match(noite.enviadas[0].embeds[0].toJSON().title, /BOA NOITE/);
 });
 
-test('prefixo !apagar direto (≤20, alvo) e !apagar ALL pede confirmação', async (t) => {
+test('prefixo legado reativado: !apagar direto (≤20, alvo) e !apagar ALL pede confirmação', async (t) => {
   const store = await storeTemporaria(t);
   const pendentesApagar = apagar.createPendentesApagar();
   const handler = createPrefixHandler({
-    store, config, apagarAposMs: 0, logger: { log() {} },
+    store, config: { ...config, prefixEnabled: true },
+    apagarAposMs: 0, logger: { log() {} },
     pendentesApagar, agora: () => AGORA,
   });
   const guild = {

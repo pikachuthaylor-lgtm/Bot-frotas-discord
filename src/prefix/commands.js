@@ -4,7 +4,7 @@ const { isAuthority } = require('../identity');
 const { normalizarAcao } = require('../services/central');
 const { parseAnuncio } = require('./parser');
 const embeds = require('./embeds');
-const { slashMeta } = require('../commands');
+const { gruposAjuda } = require('../commands');
 const { botPode, PERMS_ENVIAR_EMBED, neutralizarMencoes } = require('./permissions');
 const apagarMod = require('../moderation/apagar');
 const apagarFlow = require('../moderation/flow');
@@ -92,7 +92,7 @@ const comandos = [
     nome: 'ajuda', uso: '!ajuda', categoria: 'Gerais',
     descricao: 'Painel com todas as ordens implementadas',
     async run(ctx) {
-      return ctx.message.channel.send({ embeds: [embeds.embedAjuda(gruposAjuda(ctx.config), ctx.config.prefixo)] });
+      return ctx.message.channel.send({ embeds: [embeds.embedAjuda(gruposAjuda())] });
     },
   },
   {
@@ -263,17 +263,8 @@ const comandos = [
 
 const porNome = new Map(comandos.map((c) => [c.nome, c]));
 
-// Ajuda gerada só do registro real (prefixo implementado + slash implementado).
-function gruposAjuda(config) {
-  const grupos = {};
-  for (const c of comandos) {
-    const uso = c.uso.replace(/^!/, config.prefixo);
-    (grupos[c.categoria] ||= []).push({ uso, descricao: c.descricao });
-  }
-  for (const s of slashMeta) {
-    (grupos[s.categoria] ||= []).push({ uso: s.uso, descricao: s.descricao });
-  }
-  return grupos;
-}
+// Ajuda lista só slash (decisão do VØID: tudo com /), mesmo com o prefixo
+// legado reativado por env. gruposAjuda vem de src/commands.js e é
+// re-exportado aqui por compatibilidade.
 
 module.exports = { comandos, porNome, gruposAjuda, apagarComando, confirmar, isAuthority };

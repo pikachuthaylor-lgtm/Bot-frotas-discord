@@ -4,7 +4,7 @@ const content = require('./content');
 const embeds = require('./embeds');
 const { COOLDOWNS_MS } = require('./cooldown');
 
-// Lógica compartilhada de diversão (prefixo e slash chamam o mesmo lugar):
+// Lógica compartilhada de diversão (slash é o caminho principal; o prefixo legado reusa):
 // valida alvo/categoria, aplica cooldown e monta o embed. Quem chama só
 // entrega a resposta no formato do seu caminho.
 function createFunService({ config, cooldowns, rng = Math.random, agora = () => Date.now() }) {
@@ -25,7 +25,7 @@ function createFunService({ config, cooldowns, rng = Math.random, agora = () => 
     if (!alvo || !categoria) {
       return {
         ok: false,
-        mensagem: '⚔️ Uso: `!zoar @membro categoria` — categorias: '
+        mensagem: '⚔️ Uso: `/zoar membro categoria` — categorias: '
           + content.CATEGORIAS_ZOACAO.join(', ') + '.',
       };
     }
@@ -47,7 +47,7 @@ function createFunService({ config, cooldowns, rng = Math.random, agora = () => 
   }
 
   function julgar({ guildId, userId, alvo }) {
-    if (!alvo) return { ok: false, mensagem: '⚔️ Uso: `!julgar @membro`.' };
+    if (!alvo) return { ok: false, mensagem: '⚔️ Uso: `/julgar membro`.' };
     if (alvo.bot) {
       return {
         ok: false,

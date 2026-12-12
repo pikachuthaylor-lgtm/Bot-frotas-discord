@@ -12,7 +12,7 @@ const { gruposAjuda, porNome } = require('../src/prefix/commands');
 const { createPrefixHandler } = require('../src/prefix/handler');
 const { createCentralService, normalizarAcao } = require('../src/services/central');
 const { neutralizarMencoes, botPode } = require('../src/prefix/permissions');
-const { isDisallowedIntentsError, loginComFallback, intentsCompletas, intentsMinimas } = require('../src/intents');
+const { isDisallowedIntentsError, loginComFallback, intentsCompletas, intentsSlash, intentsComPrefixo, intentsMinimas } = require('../src/intents');
 const { embedUserinfo } = require('../src/prefix/embeds');
 const { JsonStore } = require('../src/db');
 const { GatewayIntentBits } = require('discord.js');
@@ -63,13 +63,16 @@ function fakeMessage({ content, autoridade = false, dono = false, permsBot = nul
 
 test('config: padrões da especificação e env sobrescreve', () => {
   assert.equal(config.prefixo, '!');
+  assert.equal(config.prefixEnabled, false, 'slash-only por padrão');
   assert.equal(config.guildId, PADROES.guildId);
   assert.equal(config.developerRoleId, '1542329592079974542');
   assert.equal(config.fleetLogChannelId, '1573845871806779563');
   assert.equal(config.cor, 0x8b0000);
-  const outro = loadConfig({ PREFIX: '?', GUILD_ID: '123' });
+  const outro = loadConfig({ PREFIX: '?', GUILD_ID: '123', PREFIX_ENABLED: 'true' });
   assert.equal(outro.prefixo, '?');
   assert.equal(outro.guildId, '123');
+  assert.equal(outro.prefixEnabled, true);
+  assert.equal(loadConfig({ PREFIX_ENABLED: 'false' }).prefixEnabled, false);
 });
 
 test('parser: comando, args, menções; ignora sem prefixo', () => {
@@ -96,17 +99,18 @@ test('isAuthority: dono, Developer, membro comum, nulo', () => {
   assert.equal(isAuthority(null, config), false);
 });
 
-test('ajuda lista só comandos implementados', () => {
-  const grupos = gruposAjuda(config);
+test('ajuda lista só slash implementados (prefixo não é anunciado)', () => {
+  const grupos = gruposAjuda();
   const usos = Object.values(grupos).flat().map((c) => c.uso);
-  for (const esperado of ['!igris [@membro]', '!ajuda', '!userinfo [@membro]', '!anunciar [#canal] texto', '/invocar']) {
+  for (const esperado of ['/igris [membro]', '/ajuda', '/userinfo [membro]', '/anunciar texto [canal]', '/central status', '/invocar']) {
     assert.ok(usos.includes(esperado), esperado);
   }
-  // Fase 4 implementou zoar/julgar/apagar/saudações; frotas e XP ainda não.
-  for (const futuro of ['!frota', '!nivel', '!ranking', '!adotar']) {
-    assert.ok(!usos.some((u) => u.startsWith(futuro)), futuro);
+  assert.ok(usos.every((u) => u.startsWith('/')), 'nenhum comando com ! na ajuda');
+  // Frotas e XP ainda não existem: não podem ser anunciados.
+  for (const futuro of ['/frota', '/nivel', '/ranking', '/adotar']) {
+    assert.ok(!usos.some((u) => u === futuro || u.startsWith(`${futuro} `)), futuro);
   }
-  assert.equal(porNome.size, 11);
+  assert.equal(porNome.size, 11); // registro legado continua existindo
 });
 
 test('central: transições, acento e bloqueio', async (t) => {
@@ -133,7 +137,13 @@ test('central: transições, acento e bloqueio', async (t) => {
 });
 
 test('fallback de intents: disallowed cai para mínimas, outro erro propaga', async () => {
-  assert.ok(intentsCompletas().includes(GatewayIntentBits.MessageContent));
+  // Slash-only: sem MessageContent nem GuildMessages no login principal.
+  assert.deepEqual(intentsSlash(), [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers]);
+  assert.deepEqual(intentsCompletas(), intentsSlash());
+  assert.ok(!intentsCompletas().includes(GatewayIntentBits.MessageContent));
+  assert.ok(!intentsCompletas().includes(GatewayIntentBits.GuildMessages));
+  // Prefixo legado reativado é o único caminho que pede conteúdo.
+  assert.ok(intentsComPrefixo().includes(GatewayIntentBits.MessageContent));
   assert.deepEqual(intentsMinimas(), [GatewayIntentBits.Guilds]);
   assert.equal(isDisallowedIntentsError(Object.assign(new Error('x'), { code: 4014 })), true);
   assert.equal(isDisallowedIntentsError(new Error('Used disallowed intents')), true);
@@ -151,7 +161,8 @@ test('fallback de intents: disallowed cai para mínimas, outro erro propaga', as
   const { fallback } = await loginComFallback(criar, 'token-fake', { error: (m) => avisos.push(m) });
   assert.equal(fallback, true);
   assert.equal(tentativas, 2);
-  assert.match(avisos[0], /Message Content Intent/);
+  assert.match(avisos[0], /Server Members Intent/);
+  assert.match(avisos[0], /Message Content Intent NÃO é necessária/);
 
   await assert.rejects(
     () => loginComFallback(() => ({ async login() { throw new Error('token inválido'); }, destroy() {} }), 'x', { error() {} }),
@@ -185,7 +196,7 @@ test('segurança: botPode detecta permissão faltante', () => {
 
 test('smoke: !igris, !ajuda, DM ignorada, bot ignorado', async (t) => {
   const store = await storeTemporaria(t);
-  const handler = createPrefixHandler({ store, config, apagarAposMs: 0 });
+  const handler = createPrefixHandler({ store, config: { ...config, prefixEnabled: true }, apagarAposMs: 0 });
   const a = fakeMessage({ content: '!igris' });
   assert.equal(await handler.handleMessage(a.message), true);
   assert.match(a.enviados[0].embeds[0].toJSON().title, /Central de Comando/);
@@ -201,7 +212,7 @@ test('smoke: !igris, !ajuda, DM ignorada, bot ignorado', async (t) => {
 
 test('smoke segurança: não-Developer recusado em !anunciar e !central', async (t) => {
   const store = await storeTemporaria(t);
-  const handler = createPrefixHandler({ store, config, apagarAposMs: 0 });
+  const handler = createPrefixHandler({ store, config: { ...config, prefixEnabled: true }, apagarAposMs: 0 });
   const a = fakeMessage({ content: '!anunciar oi @everyone' });
   await handler.handleMessage(a.message);
   assert.match(a.enviados[0].embeds[0].toJSON().title, /recusada/);
@@ -214,7 +225,7 @@ test('smoke segurança: não-Developer recusado em !anunciar e !central', async 
 
 test('smoke segurança: Developer anuncia com @everyone neutralizado e comando apagado', async (t) => {
   const store = await storeTemporaria(t);
-  const handler = createPrefixHandler({ store, config, apagarAposMs: 0 });
+  const handler = createPrefixHandler({ store, config: { ...config, prefixEnabled: true }, apagarAposMs: 0 });
   const a = fakeMessage({
     content: '!anunciar Atenção @everyone reunião',
     autoridade: true,
@@ -230,7 +241,7 @@ test('smoke segurança: Developer anuncia com @everyone neutralizado e comando a
 
 test('smoke segurança: sem permissão do bot, anúncio e central não executam nem quebram', async (t) => {
   const store = await storeTemporaria(t);
-  const handler = createPrefixHandler({ store, config, apagarAposMs: 0 });
+  const handler = createPrefixHandler({ store, config: { ...config, prefixEnabled: true }, apagarAposMs: 0 });
   const semPerm = ['ViewChannel']; // sem SendMessages/EmbedLinks/ManageMessages
   const a = fakeMessage({ content: '!anunciar oi', autoridade: true, permsBot: semPerm });
   await handler.handleMessage(a.message);
@@ -245,7 +256,7 @@ test('smoke segurança: sem permissão do bot, anúncio e central não executam 
 
 test('smoke: !central manutenção bloqueia membro comum, Developer continua', async (t) => {
   const store = await storeTemporaria(t);
-  const handler = createPrefixHandler({ store, config, apagarAposMs: 0 });
+  const handler = createPrefixHandler({ store, config: { ...config, prefixEnabled: true }, apagarAposMs: 0 });
   const c = fakeMessage({ content: '!central manutenção', autoridade: true });
   await handler.handleMessage(c.message);
   assert.match(c.enviados[0].embeds[0].toJSON().title, /MANUTENÇÃO/);

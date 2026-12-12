@@ -9,7 +9,6 @@ const { ROTULOS } = require('./services/central');
 const COR_PADRAO = 0x8b0000; // vermelho-carmesim da Central
 
 function embedPainel(config = {}, status = 'ligada') {
-  const prefixo = config.prefixo || '!';
   return new EmbedBuilder()
     .setColor(status === 'desligada' ? COR_PRETO : COR_PADRAO)
     .setTitle('⚔️ IGRIS — Central de Comando')
@@ -20,7 +19,7 @@ function embedPainel(config = {}, status = 'ligada') {
     )
     .addFields(
       { name: 'Sistema', value: ROTULOS[status] || ROTULOS.ligada, inline: true },
-      { name: 'Prefixo', value: `\`${prefixo}\``, inline: true },
+      { name: 'Comandos', value: '`/` (slash)', inline: true },
       { name: 'Central', value: '`/igris`', inline: true },
       {
         name: 'Controle da Central',

@@ -12,6 +12,12 @@ const PADROES = {
   corPreto: 0x0a0a0a,
 };
 
+function boolEnv(env, nome, padrao = false) {
+  const valor = env[nome];
+  if (valor === undefined || valor === null || valor === '') return padrao;
+  return ['1', 'true', 'sim', 'yes', 'on'].includes(String(valor).trim().toLowerCase());
+}
+
 function intEnv(env, nome, padrao) {
   const valor = parseInt(env[nome], 10);
   return Number.isFinite(valor) && valor >= 0 ? valor : padrao;
@@ -21,6 +27,9 @@ function loadConfig(env = process.env) {
   return {
     nome: env.BOT_NAME || PADROES.nome,
     prefixo: env.PREFIX || PADROES.prefixo,
+    // Decisão do VØID (2026-12-12): tudo com slash. O prefixo fica
+    // desligado por padrão e só volta com PREFIX_ENABLED=true.
+    prefixEnabled: boolEnv(env, 'PREFIX_ENABLED', false),
     cor: PADROES.cor,
     corPreto: PADROES.corPreto,
     token: env.DISCORD_TOKEN || null,
@@ -37,4 +46,4 @@ function loadConfig(env = process.env) {
   };
 }
 
-module.exports = { loadConfig, PADROES };
+module.exports = { loadConfig, PADROES, boolEnv };

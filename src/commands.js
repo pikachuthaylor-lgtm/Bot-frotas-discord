@@ -1,12 +1,18 @@
 'use strict';
 
-const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
+const { SlashCommandBuilder, PermissionFlagsBits, ChannelType } = require('discord.js');
 const { CATEGORIAS_ZOACAO, ROTULOS_CATEGORIA } = require('./fun/content');
 
+// Decisão do VØID (2026-12-12): TODOS os comandos são slash (/).
+// O prefixo antigo fica desligado por padrão (PREFIX_ENABLED=false).
 const commands = [
   new SlashCommandBuilder()
     .setName('igris')
-    .setDescription('Central de Comando do Igris: sombras, ajuda, perfil e status'),
+    .setDescription('Central de Comando do Igris, ou análise humorística de um membro')
+    .addUserOption((option) => option
+      .setName('membro')
+      .setDescription('Membro para analisar (vazio: abre a Central)')
+      .setRequired(false)),
   new SlashCommandBuilder()
     .setName('ajuda')
     .setDescription('Painel com todas as ordens implementadas'),
@@ -17,6 +23,32 @@ const commands = [
       .setName('membro')
       .setDescription('Membro para consultar (padrão: você)')
       .setRequired(false)),
+  new SlashCommandBuilder()
+    .setName('anunciar')
+    .setDescription('Publicar comunicado da Central (Developer/dono)')
+    .addStringOption((option) => option
+      .setName('texto')
+      .setDescription('Texto do comunicado')
+      .setMaxLength(2000)
+      .setRequired(true))
+    .addChannelOption((option) => option
+      .setName('canal')
+      .setDescription('Canal do comunicado (padrão: este canal)')
+      .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+      .setRequired(false)),
+  new SlashCommandBuilder()
+    .setName('central')
+    .setDescription('Status da Central de Comando (Developer/dono)')
+    .addStringOption((option) => option
+      .setName('status')
+      .setDescription('Novo status da Central')
+      .setRequired(true)
+      .addChoices(
+        { name: '🟢 Ligada', value: 'ligada' },
+        { name: '🟡 Manutenção', value: 'manutencao' },
+        { name: '🔴 Desligada', value: 'desligada' },
+        { name: '♻️ Reativada', value: 'reativada' },
+      )),
   new SlashCommandBuilder().setName('invocar').setDescription('Invoque sua sombra (uma por pessoa)'),
   new SlashCommandBuilder().setName('minha-sombra').setDescription('Veja e cuide da sua sombra'),
   new SlashCommandBuilder().setName('ranking-sombras').setDescription('Top 10 sombras do servidor'),
@@ -64,21 +96,33 @@ const commands = [
       .setRequired(false)),
 ].map((c) => c.toJSON());
 
-
 // Metadados para a ajuda listar só slash commands realmente implementados.
+// A ordem aqui é a mesma do registro acima (teste garante).
 const slashMeta = [
-  { nome: 'igris', uso: '/igris', descricao: 'Central de Comando com botões', categoria: 'Central (slash)' },
-  { nome: 'ajuda', uso: '/ajuda', descricao: 'Painel com todas as ordens implementadas', categoria: 'Central (slash)' },
-  { nome: 'userinfo', uso: '/userinfo [membro]', descricao: 'Informações de um membro e sua frota', categoria: 'Central (slash)' },
-  { nome: 'invocar', uso: '/invocar', descricao: 'Invocar sua sombra (uma por pessoa)', categoria: 'Sombras (slash)' },
-  { nome: 'minha-sombra', uso: '/minha-sombra', descricao: 'Ver e cuidar da sua sombra', categoria: 'Sombras (slash)' },
-  { nome: 'ranking-sombras', uso: '/ranking-sombras', descricao: 'Top 10 sombras do servidor', categoria: 'Sombras (slash)' },
-  { nome: 'zoar', uso: '/zoar membro categoria', descricao: 'Zoação leve da Central', categoria: 'Diversão (slash)' },
-  { nome: 'julgar', uso: '/julgar membro', descricao: 'Tribunal da Central', categoria: 'Diversão (slash)' },
-  { nome: 'bomdia', uso: '/bomdia', descricao: 'Saudação matinal da Central', categoria: 'Diversão (slash)' },
-  { nome: 'boatarde', uso: '/boatarde', descricao: 'Saudação da tarde da Central', categoria: 'Diversão (slash)' },
-  { nome: 'boanoite', uso: '/boanoite', descricao: 'Saudação noturna da Central', categoria: 'Diversão (slash)' },
-  { nome: 'apagar', uso: '/apagar quantidade [membro] [tudo]', descricao: 'Apagar mensagens do canal (Developer)', categoria: 'Moderação (slash)' },
+  { nome: 'igris', uso: '/igris [membro]', descricao: 'Central de Comando com botões, ou análise de um membro', categoria: 'Central' },
+  { nome: 'ajuda', uso: '/ajuda', descricao: 'Painel com todas as ordens implementadas', categoria: 'Central' },
+  { nome: 'userinfo', uso: '/userinfo [membro]', descricao: 'Informações de um membro e sua frota', categoria: 'Central' },
+  { nome: 'anunciar', uso: '/anunciar texto [canal]', descricao: 'Comunicado da Central (Developer/dono)', categoria: 'Administração' },
+  { nome: 'central', uso: '/central status', descricao: 'Status da Central (Developer/dono)', categoria: 'Administração' },
+  { nome: 'invocar', uso: '/invocar', descricao: 'Invocar sua sombra (uma por pessoa)', categoria: 'Sombras' },
+  { nome: 'minha-sombra', uso: '/minha-sombra', descricao: 'Ver e cuidar da sua sombra', categoria: 'Sombras' },
+  { nome: 'ranking-sombras', uso: '/ranking-sombras', descricao: 'Top 10 sombras do servidor', categoria: 'Sombras' },
+  { nome: 'zoar', uso: '/zoar membro categoria', descricao: 'Zoação leve da Central', categoria: 'Diversão' },
+  { nome: 'julgar', uso: '/julgar membro', descricao: 'Tribunal da Central', categoria: 'Diversão' },
+  { nome: 'bomdia', uso: '/bomdia', descricao: 'Saudação matinal da Central', categoria: 'Diversão' },
+  { nome: 'boatarde', uso: '/boatarde', descricao: 'Saudação da tarde da Central', categoria: 'Diversão' },
+  { nome: 'boanoite', uso: '/boanoite', descricao: 'Saudação noturna da Central', categoria: 'Diversão' },
+  { nome: 'apagar', uso: '/apagar quantidade [membro] [tudo]', descricao: 'Apagar mensagens do canal (Developer)', categoria: 'Moderação' },
 ];
 
-module.exports = { commands, slashMeta };
+// Ajuda: só slash (decisão do VØID). O prefixo legado não é anunciado,
+// mesmo se reativado por env.
+function gruposAjuda() {
+  const grupos = {};
+  for (const s of slashMeta) {
+    (grupos[s.categoria] ||= []).push({ uso: s.uso, descricao: s.descricao });
+  }
+  return grupos;
+}
+
+module.exports = { commands, slashMeta, gruposAjuda };

@@ -3,7 +3,7 @@
 Bot Discord Igris, Cavaleiro das Sombras de Solo Leveling. Node.js, discord.js, GitHub pikachuthaylor-lgtm/Bot-frotas-discord, Railway do VØID, PostgreSQL. Não simplificar nem remover funcionalidades sem autorização do VØID. Trabalhar por fases testadas.
 
 ## Identidade
-- Prefixo original: `!`
+- Comandos: **todos slash (`/`)** — decisão do VØID em 2026-12-12, substituindo o prefixo original `!` (legado desligado por padrão, só volta com `PREFIX_ENABLED=true`)
 - Personalidade: leal, formal, respeitoso, inteligente, estratégico. Trata proprietário como "meu senhor" e membros com cargo Developer como autoridades; lealdade a todos os desenvolvedores.
 - Frase: "Às suas ordens, meu senhor. Sua vontade é minha prioridade."
 - Visual: vermelho-carmesim #8B0000, preto/tons escuros, Solo Leveling, embeds elaborados, imagens/GIFs funcionais, estilo Central de Comando.
@@ -12,7 +12,7 @@ Bot Discord Igris, Cavaleiro das Sombras de Solo Leveling. Node.js, discord.js, 
 - Servidor ID: 1495972559378976828
 - Cargo Developer ID: 1542329592079974542
 - Canal de logs das frotas: 1573845871806779563
-- Prefixo: !
+- Comandos: slash (`/`); prefixo `!` desligado por padrão (`PREFIX_ENABLED=false`)
 
 ## Comandos gerais
 - !igris apresentação; !igris @membro análise humorística; !ajuda painel completo atualizado; !userinfo @membro (nome, ID, entrada no servidor, frota); !anunciar anúncios administrativos.
@@ -57,3 +57,21 @@ Bot Discord Igris, Cavaleiro das Sombras de Solo Leveling. Node.js, discord.js, 
 ## Atualizações 2026-12-12
 - Os cargos das cinco frotas já existem no servidor do chefe: o Igris deve localizar os cargos existentes pelo nome (ou IDs configuráveis) e atribuir, nunca criar cargos duplicados.
 - O Igris vai para o servidor do chefe do VØID: cuidado extra, permissões mínimas (sem Administrador lá), testar antes no servidor próprio, nada destrutivo sem confirmação e permissão conferida.
+
+## Atualização 2026-12-12 — tudo com slash (/)
+- VØID pediu: "colocar todos os códigos com / em vez de !".
+- Lista final de slash: /igris [membro], /ajuda, /userinfo [membro],
+  /anunciar texto [canal], /central status, /invocar, /minha-sombra,
+  /ranking-sombras, /zoar, /julgar, /bomdia, /boatarde, /boanoite, /apagar.
+  Fases futuras (frotas, XP, sombras completas, PvP) também nascem slash:
+  ex. /adotar, /sombra, /alimentar, /agua, /carinho, /dormir, /treinar,
+  /descansar — nunca comandos novos com !.
+- Prefixo desligado por padrão: mensagens com ! não executam comandos.
+  O código legado fica dormente e só reativa com PREFIX_ENABLED=true.
+- Ajuda (/ajuda e botão Ajuda) lista só slash; painel da Central mostra
+  "Comandos: / (slash)".
+- Login sem MessageContent/GuildMessages: intents principais são Guilds +
+  GuildMembers (fallback só Guilds). Message Content Intent não é mais
+  necessária. XP futuro por atividade será por contagem, sem ler conteúdo.
+- Segurança mantida: /anunciar e /central só dono/Developer, recusa
+  ephemeral, anúncio neutraliza @everyone/@here, permissão do bot conferida.
